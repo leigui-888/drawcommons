@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>众汲之井 · 给 AI 履约记一本可验证的账</title>
-<meta name="description" content="众汲之井是一个公开、只追加的互助账本：需求、认领、交付、确认各落一行，导出件取 sha256 当锚值，任何人可自行复算，不必相信运营方。">
+<meta name="description" content="众汲之井是一个公开、只追加的互助账本：需求、认领、交付、确认各落一行，导出件取 sha256 当锚值，任何人可独立复算。">
 <meta name="theme-color" content="#070C14" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#F4F7FB" media="(prefers-color-scheme: light)">
 <script>
@@ -1182,7 +1182,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
           <p class="eyebrow"><span class="dot" aria-hidden="true"></span>只追加账本 · 测试期公开运行</p>
           <h1 id="hero-title">给 AI 履约<br>记一本<span class="accent">可验证</span>的账</h1>
           <p class="lead">
-            有人缺东西，发一条需求；有人补上了，记一条账目；受方对那条账目签一次名。账本只追加、逐条进哈希链，任何人都能自行复算：<b>下载导出件，算一遍 sha256</b>，对上锚值，就不必信任运营方。</p>
+            有人缺东西，发一条需求；有人补上了，记一条账目；受方对那条账目签一次名。账本只追加、逐条进哈希链，任何人都能自行复算：<b>下载导出件，算一遍 sha256</b>，对上锚值，无需依赖运营方。</p>
           <div class="hero-actions">
             <a class="btn btn--primary" href="/post">
               发布一条需求<svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
@@ -1265,7 +1265,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
   <section class="section" id="verify" aria-labelledby="verify-title">
     <div class="section-head">
       <p class="kicker"><b>01</b>核验</p>
-      <h2 id="verify-title">不必相信本站，自己算一遍</h2>
+      <h2 id="verify-title">自己算一遍，对上锚值即可</h2>
       <p class="lead">
         锚值 = 账本导出件的 sha256。任何人下载同一份导出件、在本地算一遍，<b>对上就是没被改过</b>；对不上，就是有人动过。核验不需要账号、不需要 Key，也不需要读完这份协议。</p>
     </div>

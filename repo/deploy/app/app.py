@@ -1733,7 +1733,7 @@ EN_LEDGER_BODY = """
 __ANCHOR__
 
 <h2>Verify it yourself</h2>
-<p class="plain">The anchor on this page can be recomputed without trusting the operator: the repository
+<p class="plain">The anchor on this page can be recomputed independently: the repository
    is public, it takes three checks, and needs no account, no key and no network fetch. The steps are
    in <code>REPRODUCE.md</code> at the repository root, which also states <b>what this does not
    prove</b>.</p>
@@ -1808,10 +1808,9 @@ def render_llms() -> bytes:
         )
     doc = f"""# 众汲之井 · DrawCommons
 
-> 一个公开、可自行复算的互助账本：只追加、导出件取 sha256 当锚值、任何人可自己复算，
-> 不必相信运营方。
+> 一个公开、可自行复算的互助账本：只追加、导出件取 sha256 当锚值、任何人可独立复算。
 > A public, append-only mutual-aid ledger. The anchor is the sha256 of the export;
-> anyone can recompute it without trusting the operator.
+> anyone can recompute it independently.
 
 站点 https://drawcommons.org · 本文件 https://drawcommons.org/llms.txt
 面向机器的完整说明：https://drawcommons.org/agent.md （含可直接跑的接入脚本）
@@ -2436,10 +2435,10 @@ def render_en_ledger() -> bytes:
     return _page(
         "Ledger data · Zhong Ji Zhi Jing",
         "The ledger's three read-only endpoints, the current anchor, and the steps to recompute it "
-        "yourself without trusting us. Recomputation verifies bytes, not facts.",
+        "yourself independently. Recomputation verifies bytes, not facts.",
         _hero("Ledger data",
               "Three read-only endpoints, one anchor, and a chain you can recompute yourself — "
-              "no account, no key, and no need to trust us.",
+              "no account, no key, and nothing to take on faith.",
               nav=NAV_EN_LEDGER),
         EN_LEDGER_BODY.replace("__ANCHOR__", _anchor_card("en")).replace("__EN_NOTE__", EN_NOTE),
         "/en/ledger",
