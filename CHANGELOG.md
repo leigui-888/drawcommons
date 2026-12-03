@@ -23,10 +23,33 @@
   ② 发布闸门 `EXPECTED_SHA256` 是一个单值，停在 0.1.2 就没再跟着走。于是 0.2.0 那次上传
   对着一串无关的哈希必然「不一致」，闸门从此恒红、形同虚设，而**没人发现**。现改为按版本
   查表，缺键即停、不许拿别版指纹来比；反证已做。
-- **Glama**：它爬的是 Registry 索引，不必单独投。**GitHub release 没有建**——查了一下，
-  这个仓库的 releases 列表是空的，历史上一枚都没建过（只有协议 tag）。所以「发 release
-  触发 Glama」这件事，此前并没有真的发生过；这次按事实记，不补一个假的。
+- **Glama**：这一段旧记法有两处错，2026-12-04 更正。
+  ① 它不是「爬 Registry 索引」——11-27 实测是 **GitHub release 驱动 Auto-Release**：
+  00:19 手动 Sync 只刷元数据（`latestRelease` 仍 0.1.2），00:25 发 release
+  `mcp-v0.2.0`，00:33 自动构建出条目 **0.1.3**。那个 0.1.3 是它自己的流水号，
+  与 PyPI、tag、`SERVER_VERSION` 都不相等。
+  ② 彼时记「releases 列表是空的、历史上一枚都没建过」也不对：查到空列表，
+  是因为 `mcp-v0.2.0` 的 tag 随后被 `push --mirror github` 清掉，GitHub 把 release
+  转成了 draft，而列表默认只显示已发布的。**建过，只是看不见。**这一点与本项目
+  「tag 只能在本地/裸仓打」是同一条规则的两面。
+  本次 `mcp-0.2.1` 的 release 已于 12-03 17:14 UTC 建好（tag 在、`/releases/latest`
+  指向它），Glama 条目仍停在 0.1.3——是否要在其 Admin 点一次 Sync，等构建队列
+  过完仍未变再判，不提前下结论。
 - 协议三份正文、锚值、判据规则：一字未动。
+
+## 2026-12-04 · 站点：井字格图标与 www 301
+
+- **图标**：`favicon.svg` / `favicon.ico`（16/32/48 三档）/ `apple-touch-icon.png`（180）。
+  形状是「井」——两横两竖、四端出头；底 `#070C14`、线 `#2ED9B8`，两个颜色都取自站点
+  CSS 变量，不另立一套。34 页（中 17 + 英 17）各加三条 `link`。此前 `/favicon.ico`
+  是真 404：每个浏览器标签页在要，Googlebot 也在要。
+- **www → 301**：原先写 `drawcommons.org, www.drawcommons.org` 同块，两个地址都答 200。
+  现 www 独立成块，301 到 `https://drawcommons.org{uri}`，路径与查询串原样带走
+  （已实测 `/tasks?state=open` 的查询没丢）。canonical 收敛「选哪个」，301 收敛
+  「有没有第二个」——GSC 那条「重复网页，用户未选定规范网页」两头都补。
+- 判据：`check.sh --all` 22/22、`check_routes` 45/45、`check_assets` 45 页 9 个去重
+  资源全 2xx、`make_en --check` 16 页结构件一致。新 Caddyfile 先在服务器上用
+  `caddy validate` 验过（`Valid configuration`）再推，不拿线上试点。
 
 ## 2026-11-27 · 英文首页跟上新版结构；顺手修掉「New」徽章一直是灰的
 
