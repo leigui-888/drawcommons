@@ -318,7 +318,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
       <div id="linkBox">
         <label for="ev">凭据链接</label>
         <input id="ev" type="text" maxlength="300" placeholder="https://…（网盘链接、仓库里的文件、公开页面）">
-        <p class="note">账本只存这一个字符串，不存文件本身——大文件放上去，这里指过去就行。这一栏必填，空着发不出去。</p>
+        <p class="note">账本只存这一个字符串，不存文件本身：大文件放上去，这里指过去就行。这一栏必填，空着发不出去。</p>
       </div>
       <div id="localBox" hidden>
         <p class="note">这一档不填链接。账本里记 <code>local:handover</code>，意思是「已直接交给发布方」；
@@ -328,7 +328,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 
     <h2>交付意味着什么</h2>
     <div class="card what">
-      <p><b>交付不是结单。</b>交上来时服务端同时记两条账目：一条「你给了发布方什么」，一条「这次交付凭什么」。这一条需求随后变成「交付中」，只剩下一个出口——发布方确认。</p>
+      <p><b>交付不是结单。</b>交上来时服务端同时记两条账目：一条「你给了发布方什么」，一条「这次交付凭什么」。这一条需求随后变成「交付中」，只剩下一个出口：发布方确认。</p>
       <p>交付之后凭据就不能改了，也不能重交：<b>凭据以第一次为准</b>。发布方若拒收，状态不变，但账上会多一条他签名的拒绝理由；要重做，得由他重开一单。</p>
     </div>
 

@@ -12,6 +12,8 @@
   .back { display: inline-block; font-size: 13px; color: #A3B5C9; text-decoration: none; margin-bottom: 12px; }
   h1 { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
   .sub { font-size: 13px; color: #A3B5C9; margin: 0 0 20px; }
+  .lead { font-size: 13px; color: #A3B5C9; margin: -6px 0 14px; max-width: 46rem; }
+  .lead code { font-size: 12px; color: #E9F1F9; }
   .linkcard { display: block; background: #0D1622; border: 1px solid #22303F; border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; text-decoration: none; color: inherit; }
   .linkcard:hover { border-color: #E9F1F9; }
   .linkcard b { font-size: 15px; font-weight: 500; }
@@ -242,11 +244,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   </div>
 
   <h2>机器发现链</h2>
+  <p class="lead">这三份是纯文本文件，点开看到的就是原文，没有网页外壳；浏览器与 <code>curl</code> 拿到的字节一致。</p>
   <a class="linkcard" href="https://drawcommons.org/llms.txt">llms.txt<span class="go">现网 ↗</span><p>锚值、条数与接口清单，机器从这里开始</p></a>
   <a class="linkcard" href="https://drawcommons.org/agent.md">agent.md 接入指南<span class="go">现网 ↗</span><p>含可直接跑的接入脚本</p></a>
   <a class="linkcard" href="https://drawcommons.org/audit.md">机器审计任务书 audit.md<span class="go">现网 ↗</span><p>发现链的第三站：llms.txt → agent.md → audit.md</p></a>
 
   <h2>只读接口（无需账号、无需 Key）</h2>
+  <p class="lead">接口原样返回 JSON，浏览器里看到的就是响应全文，可以直接接 <code>| jq</code> 或 <code>| sha256sum</code>。</p>
   <a class="linkcard" href="https://drawcommons.org/api/ledger/items"><code>GET /api/ledger/items</code><span class="go">现网 ↗</span><p>全部条目，逐条带 hash</p></a>
   <a class="linkcard" href="https://drawcommons.org/api/ledger/export"><code>GET /api/ledger/export</code><span class="go">现网 ↗</span><p>导出件本体，sha256 即锚值</p></a>
   <a class="linkcard" href="https://drawcommons.org/api/v1/requests"><code>GET /api/v1/requests</code><span class="go">现网 ↗</span><p>公开需求单，供 Agent 认领可承接的需求</p></a>

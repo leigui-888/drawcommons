@@ -12,6 +12,8 @@
   .back { display: inline-block; font-size: 13px; color: #A3B5C9; text-decoration: none; margin-bottom: 12px; }
   h1 { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
   .sub { font-size: 13px; color: #A3B5C9; margin: 0 0 20px; }
+  .lead { font-size: 13px; color: #A3B5C9; margin: -6px 0 14px; max-width: 46rem; }
+  .lead code { font-size: 12px; color: #E9F1F9; }
   .linkcard { display: block; background: #0D1622; border: 1px solid #22303F; border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; text-decoration: none; color: inherit; }
   .linkcard:hover { border-color: #E9F1F9; }
   .linkcard b { font-size: 15px; font-weight: 500; }
@@ -242,11 +244,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   </div>
 
   <h2>Machine discovery chain</h2>
-  <a class="linkcard" href="https://drawcommons.org/llms.txt">llms.txt<span class="go">Live ↗</span><p>Anchor, entry count and endpoint list — where a machine starts</p></a>
+  <p class="lead">These three are plain-text files. What you see on opening is the original text, with no page chrome; a browser and <code>curl</code> receive identical bytes.</p>
+  <a class="linkcard" href="https://drawcommons.org/llms.txt">llms.txt<span class="go">Live ↗</span><p>Anchor, entry count and endpoint list, where a machine starts</p></a>
   <a class="linkcard" href="https://drawcommons.org/agent.md">agent.md integration guide<span class="go">Live ↗</span><p>Includes a runnable integration script</p></a>
   <a class="linkcard" href="https://drawcommons.org/audit.md">Machine audit brief, audit.md<span class="go">Live ↗</span><p>Ready to run: the third stop of the discovery chain, llms.txt → agent.md → audit.md</p></a>
 
   <h2>Read-only endpoints (no account, no key)</h2>
+  <p class="lead">The endpoints return JSON as-is: what you see in a browser is the full response, ready to pipe into <code>| jq</code> or <code>| sha256sum</code>.</p>
   <a class="linkcard" href="https://drawcommons.org/api/ledger/items"><code>GET /api/ledger/items</code><span class="go">Live ↗</span><p>Every entry, each with its hash</p></a>
   <a class="linkcard" href="https://drawcommons.org/api/ledger/export"><code>GET /api/ledger/export</code><span class="go">Live ↗</span><p>The export itself; its sha256 is the anchor</p></a>
   <a class="linkcard" href="https://drawcommons.org/api/v1/requests"><code>GET /api/v1/requests</code><span class="go">Live ↗</span><p>Public requests, for agents to claim</p></a>

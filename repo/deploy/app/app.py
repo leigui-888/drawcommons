@@ -112,6 +112,7 @@ import re
 import sqlite3
 import threading
 import time
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -1035,6 +1036,37 @@ PAGE_CSS = r"""
   .docmeta .val { font-family: var(--mono); color: var(--ink); word-break: break-all;
                   font-size: .78rem; }
   .docmeta div + div { margin-top: .4rem; }
+
+  /* 协议正文呈现层（2026-12-04，E10 ①）：目录、先读卡、修订折叠。
+     只加包裹元素与锚点，正文一个字不动——legal.py 的 raw/html 都不碰，
+     所以 .txt 下载件与页面印的 sha256 完全不变，按 0.3.1 属呈现层，不触发公示。 */
+  .doc-toc { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+             padding: .85rem 1.05rem; margin: 1.4rem 0 1rem; max-width: 47rem; }
+  .doc-toc > b { display: block; font-size: .76rem; letter-spacing: .08em; color: var(--muted);
+                 margin-bottom: .55rem; text-transform: uppercase; }
+  .toc-grid { columns: 2; column-gap: 1.7rem; }
+  .toc-grid a { display: block; text-decoration: none; color: var(--ink);
+                font-size: .85rem; line-height: 1.8; break-inside: avoid; }
+  .toc-grid a:hover { color: var(--teal); }
+  .toc-grid a.t3 { padding-left: .9rem; font-size: .8rem; color: var(--muted); }
+  @media (max-width: 640px) { .toc-grid { columns: 1; } }
+  .doc-brief, .doc-rev { border: 1px solid var(--line); border-radius: 12px;
+                         background: var(--card); margin: 1rem 0; max-width: 47rem; }
+  .doc-brief > summary, .doc-rev > summary { cursor: pointer; padding: .7rem 1rem;
+      font-size: .85rem; font-weight: 600; color: var(--ink); list-style: none; }
+  .doc-brief > summary::-webkit-details-marker,
+  .doc-rev > summary::-webkit-details-marker { display: none; }
+  .doc-brief > summary::before, .doc-rev > summary::before { content: "▸ "; color: var(--teal); }
+  .doc-brief[open] > summary::before, .doc-rev[open] > summary::before { content: "▾ "; }
+  .doc-brief p, .doc-rev p { margin: .35rem 0; padding: 0 1rem; font-size: .84rem;
+                             line-height: 1.8; }
+  /* 先读卡是「该先看的那几句」，用正文色；修订记录是备查，压到次要色 */
+  .doc-brief p { color: var(--ink); }
+  .doc-rev p { color: var(--muted); }
+  .doc-brief > p:last-child, .doc-rev > p:last-child,
+  .doc-brief > div:last-child, .doc-rev > div:last-child { padding-bottom: .85rem; }
+  .doc-rev > summary { font-weight: 500; }
+  .doc h2, .doc h3 { scroll-margin-top: 1.2rem; }
 
   /* 需求发布（/requests）：一单一卡。信息密度刻意低于账本页——这里要能一眼扫完「还缺什么」 */
   .filters { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 .2rem; }
@@ -2670,6 +2702,153 @@ def render_terms() -> bytes:
     )
 
 
+# ---------------- 协议正文的呈现层加工（2026-12-04） ----------------
+# 只加包裹元素与锚点。legal.py 的 raw 与 html 一个字节都不改，所以
+# `/terms/<key>.txt` 与页面上印的 sha256 完全不变——按 0.3.1，呈现层不是实质变更，
+# 不重起算公示。反过来，这里若改动了任何正文文字，就是事故：页面与 .txt 会对不上，
+# 而那个 sha256 正是「页面没被改过」的唯一凭据。
+_DOC_BQ_RE = re.compile(r"<blockquote>(.*?)</blockquote>", re.S)
+_DOC_HEAD_RE = re.compile(r"<(h2|h3)>(.*?)</\1>", re.S)
+# 条款段落有两种写法：`<strong>1.25.5</strong>` 只加粗编号，或
+# `<strong>0.1.7 极端情形下的处置顺序</strong>` 编号带标题。两种都要认。
+_DOC_CLAUSE_RE = re.compile(r"<p>(<strong>(\d+(?:\.\d+)+)(?:\s[^<]*)?</strong>)")
+# 先读墙是一整段 <p>，内部用「<strong>标题</strong>：」分段。
+# 标题里可能嵌 <code>（如「2026-11-25 更正（版本串仍为 <code>v2.2 r1</code>）」），
+# 所以不能写成 [^<]{2,48} —— 那样会漏掉这几个切分点，把几条修订粘成一条。
+_DOC_SEG_RE = re.compile(r"(?=<strong>(?:(?!</strong>).){2,60}</strong>[:：])")
+# 修订段的判据要窄：只认「日期开头」与「rN 变更/修订」。
+# 不能只看含「变更/修订」二字——privacy 文首就有一句「修订依据：…」，
+# 那是性质说明的一部分，按词面判会把它连同后面几段一起折进「修订记录」。
+_DOC_ISREV_RE = re.compile(r"^\s*(?:\d{4}-\d{2}-\d{2}|r\d+\s*(?:变更|修订))")
+_PF_TOKEN = "\x00DOCPREFACE\x00"
+
+
+def _doc_anchor(text: str) -> str:
+    """标题 → 锚点 id：§0 → s0、§1 续 → s1b、1.25 → s1-25、附录 A → apx-a。"""
+    t = re.sub(r"<[^>]+>", "", text).strip()
+    m = re.match(r"§\s*(\d+)", t)
+    if m:
+        return f"s{m.group(1)}b" if "续" in t[:10] else f"s{m.group(1)}"
+    m = re.match(r"(\d+)\.(\d+)", t)
+    if m:
+        return f"s{m.group(1)}-{m.group(2)}"
+    m = re.match(r"附录\s*([A-Za-z])", t)
+    if m:
+        return "apx-" + m.group(1).lower()
+    return ""
+
+
+def _split_preface(inner: str):
+    """先读墙 → (性质段 HTML, 修订段 HTML 列表)。
+
+    agreement 与 privacy 的墙是单段 <p>，disclaimer 的是两段；都按同一口径切。
+    结构不符预期（切不开）时返回 None——宁可少做，不要做坏。
+    """
+    ps = re.findall(r"<p>(.*?)</p>", inner, re.S)
+    if not ps:
+        return None
+    segs: list[str] = []
+    for p in ps:
+        segs.extend(x.strip() for x in _DOC_SEG_RE.split(p) if x.strip())
+    if len(segs) < 2:
+        return None
+    keep, rev, into_rev = [], [], False
+    for s in segs:
+        head = re.match(r"<strong>(.*?)</strong>", s)
+        title = re.sub(r"<[^>]+>", "", head.group(1)) if head else ""
+        if not into_rev and _DOC_ISREV_RE.match(title):
+            into_rev = True
+        (rev if into_rev else keep).append(s)
+    if not keep:  # 整面墙都被判成修订，说明判据错了，放弃加工
+        return None
+    return ("".join(f"<p>{s}</p>" for s in keep),
+            [f"<p>{s}</p>" for s in rev])
+
+
+@lru_cache(maxsize=4)
+def _decorate_doc(key: str) -> str:
+    """把一份协议正文加工成「目录 + 先读卡 + 修订折叠 + 锚点」。正文文字不动。"""
+    html = legal.DOCS_BY_KEY[key]["html"]
+    revs: list[str] = []
+
+    # ① 先读墙换成占位符（修订折叠要等全部收齐才能生成）
+    first = _DOC_BQ_RE.search(html)
+    pf_html = ""
+    if first:
+        got = _split_preface(first.group(1))
+        if got:
+            pf_html, inner_revs = got
+            revs.extend(inner_revs)
+            html = html[:first.start()] + _PF_TOKEN + html[first.end():]
+
+    # ② 其余「以日期开头」的 blockquote 是修订记录，收进折叠；正文里的说明块原样留着
+    def _take_blockquote(m):
+        flat = re.sub(r"<[^>]+>", "", m.group(1)).strip()
+        if re.match(r"\d{4}-\d{2}-\d{2}", flat):
+            revs.append(m.group(1))
+            return ""
+        return m.group(0)
+
+    html = _DOC_BQ_RE.sub(_take_blockquote, html)
+
+    # ③ 标题锚点（同时收集目录条目：heads 的顺序就是文档顺序）
+    heads: list[tuple[str, str, str]] = []
+    used: set[str] = set()
+
+    def _add_head(m):
+        tag, raw = m.group(1), m.group(2)
+        aid = _doc_anchor(raw) or f"h{len(heads) + 1}"
+        while aid in used:
+            aid += "-b"
+        used.add(aid)
+        heads.append((tag, aid, re.sub(r"<[^>]+>", "", raw).strip()))
+        return f'<{tag} id="{aid}">{raw}</{tag}>'
+
+    html = _DOC_HEAD_RE.sub(_add_head, html)
+
+    # ④ 条款编号锚点（<p><strong>1.25.5</strong> → <p id="c1-25-5">），供外部直链
+    cids: set[str] = set()
+
+    def _add_clause(m):
+        # id 里不用点号：1.25.5 → c1-25-5，方便手写 #c1-25-5 直链
+        base = "c" + m.group(2).replace(".", "-")
+        aid = base
+        n = 1
+        while aid in cids:
+            n += 1
+            aid = f"{base}-{n}"
+        cids.add(aid)
+        return f'<p id="{aid}">{m.group(1)}'
+
+    html = _DOC_CLAUSE_RE.sub(_add_clause, html)
+
+    # ⑤ 目录
+    toc = ""
+    if heads:
+        items = "".join(
+            f'<a class="t{tag[-1]}" href="#{aid}">{esc(txt)}</a>'
+            for tag, aid, txt in heads
+        )
+        toc = f'<nav class="doc-toc"><b>目录</b><div class="toc-grid">{items}</div></nav>'
+
+    # ⑥ 先读卡 + 修订折叠，填回占位符
+    pf = (f'<details class="doc-brief" open><summary>本件性质与生效状态（先读）</summary>'
+          f'{pf_html}</details>') if pf_html else ""
+    rev = ""
+    if revs:
+        body = "".join(f"<div>{r}</div>" for r in revs)
+        # 顺序即正文顺序，按时间先后，不要写「最新在前」——正文是旧在前
+        rev = (f'<details class="doc-rev"><summary>历次修订与更正（{len(revs)} 条，'
+               f'按时间先后）</summary>{body}</details>')
+    html = html.replace(_PF_TOKEN, pf + rev)
+    # 目录排在「先读」卡之后：先读卡自己写着「（先读）」，把导航压在它前面就自相矛盾。
+    # 没有先读卡（结构不符预期）时退回老位置，放最前。
+    if toc:
+        html = html.replace(pf, pf + toc, 1) if pf else toc + html
+
+    return html
+
+
 def _render_doc(key: str) -> bytes:
     doc = legal.DOCS_BY_KEY[key]
     meta = (
@@ -2682,7 +2861,7 @@ def _render_doc(key: str) -> bytes:
         '</div>'
     )
     body = (meta
-            + f'<article class="doc">{doc["html"]}</article>'
+            + f'<article class="doc">{_decorate_doc(key)}</article>'
             + '<p class="plain" style="margin-top:2.2rem">'
               '<a href="/terms">← 协议公示</a>　·　本文本为公示稿，尚未生效；'
               '当前为只读站，不设注册、不开写入通道；涉成员与承接的条款为条件式条款，当前均未启动；'
