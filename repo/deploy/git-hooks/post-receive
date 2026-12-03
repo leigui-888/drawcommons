@@ -162,7 +162,12 @@ if [ -d "$APP_DIR" ] && command -v docker >/dev/null 2>&1; then
             if cmp -s "$CADDYFILE.new" "$CADDYFILE"; then
                 rm -f "$CADDYFILE.new"
             else
-                mv -f "$CADDYFILE.new" "$CADDYFILE"
+                # **原地覆盖，不要 mv**。Caddyfile 是 bind mount 进去的，mount 绑的是
+                # inode：`mv` 换成新 inode 后，容器里读到的仍是旧文件的字节，而 reload
+                # 读的正是容器里那一份——于是「同步了、reload 了、没生效」，三步都成功。
+                # 2026-12-03 踩过一次：先手工 scp（换掉了 inode），之后再怎么同步都写不进
+                # 挂载点，只能重建容器。下面的 reload 段会检测并处理这种残留。
+                cat "$CADDYFILE.new" > "$CADDYFILE" && rm -f "$CADDYFILE.new"
                 caddy_changed=1
             fi
         else
@@ -260,6 +265,15 @@ if [ -d "$APP_DIR" ] && command -v docker >/dev/null 2>&1; then
         log "app layer unchanged"
     fi
     if [ "$caddy_changed" = 1 ]; then
+        # bind mount 绑 inode 的残留：宿主文件若曾被 mv/scp 换过，容器里那份还是旧的，
+        # reload 读的就是旧的。先比两侧 sha，不一致就重建容器（约 1 秒中断）再 reload。
+        host_sha=$(sha256sum "$CADDYFILE" 2>/dev/null | cut -d' ' -f1)
+        ctr_sha=$(docker exec caddy sha256sum /etc/caddy/Caddyfile 2>/dev/null | cut -d' ' -f1)
+        if [ -n "$host_sha" ] && [ "$host_sha" != "$ctr_sha" ]; then
+            log "caddy 容器内字节与宿主不一致（bind mount 换了 inode），重建 caddy"
+            ( cd "$(dirname "$COMPOSE_FILE")" && docker compose -f "$COMPOSE_FILE" up -d caddy ) \
+                > /dev/null 2>&1 || log "caddy 重建 FAILED — 需人工处理"
+        fi
         # 只 reload 不重启：reload 是热加载，不断现有连接。
         # 失败同样只记日志——新配置已经在盘上，重启 caddy 容器即可生效，
         # 不该为它回滚推送。
