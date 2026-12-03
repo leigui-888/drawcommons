@@ -177,8 +177,11 @@ drawcommons.org, www.drawcommons.org {
 		}
 	}
 
-	# 机器面三个文本件 + 健康检查。
-	@machine path /agent.md /audit.md /llms.txt /healthz
+	# 机器面四个文本件 + 健康检查。
+	# 这是反代白名单的**唯一出处**：app 里新增一个文本路由却不加进这里，
+	# 请求会落到末尾静态兜底直接 404（Caddy 自己答，无 body，看不出是配置漏了）。
+	# 2026-12-03 加 /resources.md 时实测过一次：app 路由写完、线上仍是 404。
+	@machine path /agent.md /audit.md /llms.txt /resources.md /healthz
 	handle @machine {
 		reverse_proxy app:8000 {
 			header_up X-Forwarded-For {remote_host}

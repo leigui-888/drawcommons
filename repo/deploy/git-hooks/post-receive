@@ -114,8 +114,10 @@ done
 #    （新增卷、环境变量）」在线上永远不生效，而日志一切正常。
 APP_DIR=${DRAWCOMMONS_APP_DIR:-/opt/drawcommons/app}
 COMPOSE_FILE=${DRAWCOMMONS_COMPOSE:-/opt/drawcommons/compose.yml}
+CADDYFILE=${DRAWCOMMONS_CADDYFILE:-/opt/drawcommons/Caddyfile}
 if [ -d "$APP_DIR" ] && command -v docker >/dev/null 2>&1; then
     app_changed=0
+    caddy_changed=0
     # r6 起同一个 build context 出两个镜像：app（只读）与 ingest（写入面）。
     # 少同步一个文件的后果是「仓库里改了、线上构建用的还是旧的」，而日志一切正常
     # ——这正是 2026-11-12 那次四小时未上线的原因，所以按 context 全量列。
@@ -147,6 +149,24 @@ if [ -d "$APP_DIR" ] && command -v docker >/dev/null 2>&1; then
             fi
         else
             rm -f "$COMPOSE_FILE.new"
+        fi
+    fi
+    # Caddyfile 也在部署根目录，只读挂进 caddy 容器。它是**反代白名单的唯一出处**：
+    # app 里新加一个文本路由（如 /resources.md）却不加进 `@machine`，请求会落到
+    # 末尾静态兜底由 Caddy 自己答 404——没有 body、看不出是配置漏了。2026-12-03
+    # 加 /resources.md 时实测过：app 路由写完、线上仍是 404。
+    # 原先这段漏了 Caddyfile，于是「改了配置永远不生效」；现在同步后连带 reload，
+    # 否则换文件不重载，容器里跑的还是旧配置。
+    if [ -f "$CADDYFILE" ]; then
+        if head_file "repo/deploy/Caddyfile" > "$CADDYFILE.new" 2>/dev/null && [ -s "$CADDYFILE.new" ]; then
+            if cmp -s "$CADDYFILE.new" "$CADDYFILE"; then
+                rm -f "$CADDYFILE.new"
+            else
+                mv -f "$CADDYFILE.new" "$CADDYFILE"
+                caddy_changed=1
+            fi
+        else
+            rm -f "$CADDYFILE.new"
         fi
     fi
     # 页面文案目录（2026-11-15 起）。文案与代码**分开走**：文案是从挂载目录
@@ -238,6 +258,14 @@ if [ -d "$APP_DIR" ] && command -v docker >/dev/null 2>&1; then
         log "app + ingest layer deployed (rebuild)"
     else
         log "app layer unchanged"
+    fi
+    if [ "$caddy_changed" = 1 ]; then
+        # 只 reload 不重启：reload 是热加载，不断现有连接。
+        # 失败同样只记日志——新配置已经在盘上，重启 caddy 容器即可生效，
+        # 不该为它回滚推送。
+        docker exec caddy caddy reload --config /etc/caddy/Caddyfile \
+            > /dev/null 2>&1 || log "caddy reload FAILED — 配置已换但未生效，需人工处理"
+        log "caddy config reloaded"
     fi
 fi
 
