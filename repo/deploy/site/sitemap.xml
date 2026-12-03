@@ -18,6 +18,7 @@
   <url><loc>https://drawcommons.org/contributors</loc></url>
   <url><loc>https://drawcommons.org/feedback</loc></url>
   <url><loc>https://drawcommons.org/agents</loc></url>
+  <url><loc>https://drawcommons.org/resources</loc></url>
   <url><loc>https://drawcommons.org/en/home</loc></url>
   <url><loc>https://drawcommons.org/en/browse</loc></url>
   <url><loc>https://drawcommons.org/en/tasks</loc></url>
@@ -29,4 +30,5 @@
   <url><loc>https://drawcommons.org/en/contributors</loc></url>
   <url><loc>https://drawcommons.org/en/feedback</loc></url>
   <url><loc>https://drawcommons.org/en/agents</loc></url>
+  <url><loc>https://drawcommons.org/en/resources</loc></url>
 </urlset>

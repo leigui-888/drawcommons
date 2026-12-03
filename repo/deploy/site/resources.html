@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第三方免费资源清单</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Microsoft YaHei", sans-serif; background: #070C14; color: #E9F1F9; line-height: 1.6; }
+  .banner { background: #E9A23B; color: #fff; text-align: center; padding: 6px 12px; font-size: 13px; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+  .back { display: inline-block; font-size: 13px; color: #A3B5C9; text-decoration: none; margin-bottom: 12px; }
+  h1 { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
+  .sub { font-size: 13px; color: #A3B5C9; margin: 0 0 20px; }
+  h2 { font-size: 14px; font-weight: 500; color: #A3B5C9; margin: 24px 0 10px; }
+  .card { background: #0D1622; border: 1px solid #1A2635; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .card b { font-size: 15px; font-weight: 500; display: block; margin-bottom: 4px; }
+  .card p { margin: 4px 0 0; font-size: 13px; color: #A3B5C9; }
+  .file { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px dashed #1A2635; font-size: 13px; text-decoration: none; color: inherit; }
+  .file:hover { opacity: 0.7; }
+  .file:last-child { border-bottom: 0; }
+  .file code { color: #5AA9F0; font-size: 12px; }
+  .file span { color: #869AB0; font-size: 12px; }
+  .next { text-align: right; margin: 20px 0 0; }
+  .next a { font-size: 14px; color: #5AA9F0; text-decoration: none; }
+  footer { border-top: 1px solid #1A2635; margin-top: 28px; padding: 14px 0 6px; text-align: center; font-size: 12px; color: #869AB0; }
+  footer a { color: #A3B5C9; text-decoration: none; margin: 0 8px; }
+
+  /* ==== 资源清单专用（写在 DG-UI 之前，同选择器会被后面的公共段覆盖） ==== */
+  .banner-em { background: rgba(233,162,59,.14); color: #F0C070; border-bottom: 1px solid rgba(233,162,59,.30); }
+  .lede { font-size: 14px; color: var(--sub); margin: 0 0 14px; }
+  .res-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 15px 17px; margin-bottom: 10px; }
+  .res-card h3 { font-size: 15px; font-weight: 500; margin: 0 0 2px; color: var(--ink); }
+  .res-card .meta { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+  .res-card p { font-size: 13px; color: var(--sub); margin: 6px 0 0; }
+  .res-card p b { color: var(--ink); font-weight: 500; }
+  .res-card .terms { display: block; margin-top: 10px; font-size: 13px; color: var(--blue); text-decoration: none; word-break: break-all; }
+  .res-card .terms:hover { color: var(--blue-h); }
+  .pill-ok { display: inline-block; padding: 1px 8px; font-size: 12px; color: var(--brand); background: var(--brand-soft); border: 1px solid var(--brand-line); border-radius: 999px; }
+  .pill-wait { display: inline-block; padding: 1px 8px; font-size: 12px; color: #F0C070; background: rgba(233,162,59,.14); border: 1px solid rgba(233,162,59,.30); border-radius: 999px; }
+  .note { font-size: 12px; color: var(--faint); margin: 8px 0 0; }
+  h2 { font-size: 15px; font-weight: 500; color: var(--sub); margin: 24px 0 10px; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Microsoft YaHei", sans-serif; background: #070C14; color: #E9F1F9; line-height: 1.6; }
+  .banner { background: #E9A23B; color: #fff; text-align: center; padding: 6px 12px; font-size: 13px; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+  .back { display: inline-block; font-size: 13px; color: #A3B5C9; text-decoration: none; margin-bottom: 12px; }
+  h1 { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
+  .sub { font-size: 13px; color: #A3B5C9; margin: 0 0 20px; }
+  h2 { font-size: 14px; font-weight: 500; color: #A3B5C9; margin: 24px 0 10px; }
+  .card { background: #0D1622; border: 1px solid #1A2635; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .card b { font-size: 15px; font-weight: 500; display: block; margin-bottom: 4px; }
+  .card p { margin: 4px 0 0; font-size: 13px; color: #A3B5C9; }
+  .file { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px dashed #1A2635; font-size: 13px; text-decoration: none; color: inherit; }
+  .file:hover { opacity: 0.7; }
+  .file:last-child { border-bottom: 0; }
+  .file code { color: #5AA9F0; font-size: 12px; }
+  .file span { color: #869AB0; font-size: 12px; }
+  .next { text-align: right; margin: 20px 0 0; }
+  .next a { font-size: 14px; color: #5AA9F0; text-decoration: none; }
+  footer { border-top: 1px solid #1A2635; margin-top: 28px; padding: 14px 0 6px; text-align: center; font-size: 12px; color: #869AB0; }
+  footer a { color: #A3B5C9; text-decoration: none; margin: 0 8px; }
+/* ==== DG-UI BEGIN ==== */
+/* 整站单源样式。由 _theme.py 写进每一页 <style> 的末尾。
+   页内同名规则会被这一段覆盖（同选择器、后者胜）——改样式改这里，别改页内副本。
+   三档按键：.btn 一栏一个主动作 / .mini .op 行内小键 / .go 卡片里那一个入口。
+   两个断点：≤560px 触控（按键不低于 44px）、≥900px 桌面留白。
+
+   2026-11-27 换深色：色值与 site/home.html 的 --d-* 一一对应，首页与内页同一套底。
+   为什么不把 --blue 也换成品牌青绿：状态标签靠色相区分（开放=蓝、已认领=青、
+   已交付=琥珀、已关闭=绿、已过期=红），两个状态同色就白标了。故青绿只用于
+   主动作（.btn.primary、.go、焦点环），蓝降为「信息与链接」的语义色。 */
+
+:root {
+  --bg: #070C14; --paper: #0D1622; --surface2: #131E2C;
+  --ink: #E9F1F9; --sub: #A3B5C9; --muted: #869AB0; --faint: #6E7E92;
+  --line: #22303F; --hair: #1A2635; --hair2: #141F2C;
+  --blue: #5AA9F0; --blue-h: #7CBBF5; --blue-a: #8CC6F5; --blue-l: #2B6DA8; --blue-bg: rgba(90, 169, 240, .12);
+  --brand: #2ED9B8; --brand-soft: rgba(46, 217, 184, .12); --brand-line: rgba(46, 217, 184, .34);
+  --on-brand: #03130F;
+  --amber: #E9A23B;
+  --green: #7DD48A;
+  --red: #FF8A8A;
+  --r-lg: 12px; --r-sm: 8px;
+  --press: 0 0 0 3px rgba(46, 217, 184, .22);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+
+/* 页内 body 规则各自写过一遍（米色底、深灰字），这一段用 html body 两层的
+   选择器压过它们——不靠 !important，也不依赖书写顺序。 */
+html body {
+  background: var(--bg); color: var(--ink);
+  font-family: ui-sans-serif, -apple-system, "Segoe UI Variable Text", "Segoe UI",
+               "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  line-height: 1.65;
+}
+
+/* ---- 基础链接色：这条以前一直缺 ---- */
+/* 米色时代没人发现，是因为浏览器默认的 #0000EE 在白底上还算「链接蓝」（约 7:1）；
+   换深色后它成了整站最糟的一处——#0000EE 压在 #131E2C 上只有 1.79:1，等于看不见。
+   大多数页面的链接有自己的类，但裸 <a> 一直靠默认值，故在这里兜住。
+   带类的规则（.go/.lang/.tag…）优先级更高，不会被这条压掉。 */
+a { color: var(--blue); }
+a:hover { color: var(--blue-h); }
+
+/* ---- 主键：一栏一个，50px 高 ---- */
+.btn {
+  display: block; width: 100%; min-height: 50px; margin: 0;
+  padding: 13px 18px;
+  font: inherit; font-size: 16px; font-weight: 500; line-height: 1.4;
+  color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  text-align: center; text-decoration: none; cursor: pointer;
+  transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+.btn:hover { border-color: var(--faint); background: var(--surface2); }
+.btn:active { background: #16222F; }
+.btn.primary {
+  color: var(--on-brand); background: var(--brand); border-color: var(--brand);
+  box-shadow: 0 1px 2px rgba(46, 217, 184, .18);
+}
+.btn.primary:hover { background: #46E4C6; border-color: #46E4C6; box-shadow: 0 2px 10px rgba(46, 217, 184, .26); }
+.btn.primary:active { background: #24C4A6; border-color: #24C4A6; box-shadow: none; }
+.btn[disabled], .btn[aria-disabled="true"] {
+  opacity: .45; cursor: not-allowed;
+  background: #101A26; border-color: var(--hair); color: var(--muted); box-shadow: none;
+}
+.btn.center { text-align: center; }
+.btn small { display: block; font-size: 12px; font-weight: 400; color: var(--sub); margin-top: 3px; }
+.btn.primary small { color: rgba(3, 19, 15, .72); }
+/* 只能由本人按、且一按就收不回来的那一类（撤回、拒收）：红字深底，鼠标移上去才转实。
+   不做成实心红——那是「马上要发生」，而这几个键按下去之前还有一次确认。 */
+.btn.danger { color: var(--red); background: var(--paper); border-color: rgba(255, 138, 138, .34); }
+.btn.danger:hover { background: rgba(255, 138, 138, .10); border-color: var(--red); }
+.btn.danger:active { background: rgba(255, 138, 138, .16); border-color: var(--red); }
+
+/* ---- 行内小键 ---- */
+.mini, .op {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 38px; margin: 0; padding: 8px 14px;
+  font: inherit; font-size: 13px; line-height: 1.3;
+  color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  text-decoration: none; cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.mini:hover, .op:hover { border-color: var(--faint); background: var(--surface2); }
+.mini:active, .op:active { background: #16222F; }
+.mini.primary { color: var(--brand); background: var(--brand-soft); border-color: var(--brand-line); }
+.mini.primary:hover { background: rgba(46, 217, 184, .18); border-color: var(--brand); }
+.mini[disabled], .op[disabled] { opacity: .45; cursor: not-allowed; background: var(--paper); border-color: var(--hair); }
+
+/* ---- 卡片里那一个入口（「打开」「去交付」「继续交付」） ---- */
+.go {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 38px; margin: 0; padding: 6px 14px;
+  font: inherit; font-size: 13px; line-height: 1.3;
+  color: var(--brand); background: var(--paper);
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  text-decoration: none; cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.go:hover { border-color: var(--brand); background: var(--brand-soft); }
+.go:active { background: rgba(46, 217, 184, .18); }
+.go[disabled] { color: var(--faint); border-color: var(--hair); background: var(--paper); cursor: not-allowed; }
+
+/* ---- 导航卡：大厅的门、接任务的三张、接入与查账的条目 ---- */
+.dcard, .door, .linkcard {
+  display: block; margin-bottom: 10px; padding: 15px 17px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-lg);
+  color: inherit; text-decoration: none;
+  transition: border-color .15s, background-color .15s, box-shadow .15s;
+}
+.dcard:hover, .door:hover, .linkcard:hover { border-color: var(--faint); box-shadow: 0 2px 12px rgba(0, 0, 0, .45); }
+.dcard:active, .door:active, .linkcard:active { background: var(--surface2); box-shadow: none; }
+/* 有底色的那几张（发布/浏览/已接、大厅的「热门门」）把描边换成同色系的亮一号，
+   否则一 hover 就变成灰边，看着像掉了色。 */
+.dcard.pub:hover { border-color: var(--blue); }
+.dcard.browse:hover, .door.hot:hover { border-color: #E8926E; }
+.dcard.taken:hover { border-color: var(--green); }
+.dcard b, .door b, .linkcard b { font-size: 15px; font-weight: 500; }
+/* 导航卡右上角那枚「↗」是说明，不是第二个按键：退回成纯文字。 */
+.dcard .go, .door .go, .linkcard .go {
+  float: right; min-height: 0; padding: 0; margin-left: 10px;
+  /* 那枚「↗」在暖色块上只有 4.35:1（--muted 压在橙色半透明底上），提一档到 --sub */
+  font-size: 12px; color: var(--sub);
+  background: none; border: 0; border-radius: 0;
+}
+.dcard .go:hover, .door .go:hover, .linkcard .go:hover { background: none; color: var(--sub); }
+
+/* 选中的那一档整块跟着变色：只靠一个小圆点，手机上不容易看出选了哪个。
+   选择器要带上 .card.form，否则压不过页内 `.card.form .way`（三个类）。 */
+.card.form .way:has(input:checked) { border-color: var(--brand-line); background: var(--brand-soft); }
+.card.form .way:has(input:focus-visible) { outline: 2px solid var(--brand-line); outline-offset: 2px; }
+
+/* ---- 顶部公示条：琥珀色。深色底上不能再用深琥珀实心配白字（对比不到 2:1），
+   改成同色系的半透明底 + 亮琥珀字，仍是「一条警示」的份量。 */
+.banner { background: rgba(233, 162, 59, .14); color: #F0C070; border-bottom: 1px solid rgba(233, 162, 59, .30); }
+
+/* ---- 语言切换：每页最上面一行，靠右 ---- */
+/* 为什么单独占一行、而不是塞进 .head 或 .back：这两处每页长得都不一样
+   （大厅是「站名 + 一句话」，内页是「← 回大厅」，账本页是「← 返回查账与下载」），
+   塞进去要一页一页调对齐，改一次十几处。单独一行就只有一个位置要维护。
+   不做 position:fixed：它要盖在内容上，滚起来还挡字，而这一格只需要「一眼看见」。 */
+/* 深色下用青绿半透明底、青绿字：白底小胶囊在深底上会亮得像主键，喧宾夺主。
+   也不做成实心青绿——那是主键（.btn.primary）的份量，语言切换是次要动作。 */
+.langrow { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.lang {
+  display: inline-flex; align-items: center; min-height: 30px; padding: 4px 12px;
+  font-size: 12px; line-height: 1; color: var(--brand); background: var(--brand-soft);
+  border: 1px solid var(--brand-line); border-radius: 999px; text-decoration: none;
+}
+.lang:hover { border-color: var(--brand); background: rgba(46, 217, 184, .18); }
+
+/* ---- 访问量：一行字。它是次数，不是指标 ---- */
+/* 不做卡片、不做分页分布、不做图表——口径与 app.py 的 Visits 类一致：
+   只回答「首页被打开过多少次」。数字用等宽 + tabular-nums，位数变了不跳。
+   `[hidden]` 要显式压一下：下面 .visits 设了 margin，否则取不到数时那条
+   空行仍然占位，页脚会莫名其妙地偏低。 */
+.visits { margin: 2rem 0 0; text-align: center; font-size: 13px; color: var(--muted); letter-spacing: .02em; }
+.visits[hidden] { display: none; }
+.visits b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+/* ---- 行内代码：页内写的是「深底浅字」的徽章，换深色后底色与页面同层，
+   会糊成一片；统一抬到 surface2，字回到 ink。 ---- */
+code { background: var(--surface2); color: var(--ink); border-color: var(--line); }
+
+/* ---- 键盘可见的焦点环：鼠标点击不出现，Tab 一定出现 ---- */
+a:focus-visible, button:focus-visible, summary:focus-visible,
+input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--brand-line); outline-offset: 2px;
+}
+
+/* ---- 手机：触控目标不低于 44px，正文不缩到看不清 ---- */
+@media (max-width: 560px) {
+  .wrap { padding: 14px 14px 26px; }
+  h1 { font-size: 19px; }
+  h2 { margin-top: 22px; }
+  .banner { font-size: 12px; padding: 5px 10px; }
+  .back { min-height: 44px; margin-bottom: 6px; }
+  /* 语言切换和 .back 一样是「点一下就走」的链接，手机上同给 44px：这一格在右上角，
+     指头落点比视线更难对准。 */
+  .lang { min-height: 44px; padding: 4px 16px; font-size: 14px; }
+  .btn { font-size: 16px; min-height: 52px; padding: 14px 16px; }
+  .mini, .op { min-height: 44px; padding: 10px 16px; font-size: 14px; }
+  .go { min-height: 44px; padding: 10px 16px; font-size: 14px; }
+  /* 页内 `.req .go`、`.mine .row button.op` 比上面两条更具体，字号得单独抬一档。 */
+  .req .go, .mine .row button.op { font-size: 14px; }
+  .bar .mini { font-size: 14px; }
+  .dcard .go, .door .go, .linkcard .go { min-height: 0; padding: 0; font-size: 12px; }
+  /* 卡片底栏：手机上一行放不下「期限 + 按键」，就让按键独占一行，整行可点。 */
+  .req .foot .go { width: 100%; }
+  /* iOS 在 <16px 的输入框上会强制放大页面：这一处必须压过页内的 14px。 */
+  input, textarea, select { font-size: 16px !important; }
+}
+
+/* ---- 桌面：一栏还是那一栏，留白多一点，别把内容拉成一条长线 ---- */
+@media (min-width: 900px) {
+  .wrap { max-width: 680px; padding: 24px 20px 40px; }
+  .btn { min-height: 48px; }
+}
+/* ==== DG-UI END ==== */
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="langrow"><a class="lang" href="/en/resources" hreflang="en" lang="en">EN</a></div>
+
+  <a class="back" href="/home">← 回大厅</a>
+  <h1>第三方免费资源清单</h1>
+  <p class="sub">只放能指向官方条款页的免费档。复核日期 2026-12-03。</p>
+
+  <div class="card">
+    <b>这份清单是什么</b>
+    <p>第三方公开发布的免费资源，由本站聚合展示，不发放额度、不代持账号或密钥。每条给出官方条款链接、复核日期与当前状态。</p>
+    <p>免费档变化快。同一家可能有多个互相矛盾的说法，所以这里只认官方页面，数字随时可能对不上，用之前以官方页面为准。</p>
+  </div>
+
+  <h2>已核实 · 4 条</h2>
+  <p class="lede">下列四条逐条打开了官方页面核对口径。条款链接指向官方 https 页，复核日期为今天。</p>
+
+  <div class="res-card">
+    <h3>Groq 免费档</h3>
+    <p class="meta">推理 API · 提供方 Groq <span class="pill-ok">已核实</span></p>
+    <p>官方口径：Free Plan，gpt-oss-120b 每分钟 30 次、每天 1 千次、每分钟 8 千 token；whisper 每分钟 20 次、每天 2 千次。免费档不用卡，升 Developer plan 才要。</p>
+    <p>是否免费：是。有效期：以官方页面为准。复核日期：2026-12-03。</p>
+    <a class="terms" href="https://console.groq.com/docs/rate-limits">官方条款：console.groq.com/docs/rate-limits</a>
+  </div>
+
+  <div class="res-card">
+    <h3>Cloudflare Workers AI</h3>
+    <p class="meta">边缘推理 · 提供方 Cloudflare <span class="pill-ok">已核实</span></p>
+    <p>官方口径：每天 1 万 Neurons 免费，00:00 UTC 重置。部分模型需要付费账单方式，免费额度不等于全部模型可用。</p>
+    <p>是否免费：是（每日免费额度）。有效期：以官方页面为准。复核日期：2026-12-03。</p>
+    <a class="terms" href="https://developers.cloudflare.com/workers-ai/platform/pricing/">官方条款：developers.cloudflare.com/workers-ai/platform/pricing</a>
+  </div>
+
+  <div class="res-card">
+    <h3>OpenRouter :free</h3>
+    <p class="meta">多模型路由 · 提供方 OpenRouter <span class="pill-ok">已核实</span></p>
+    <p>官方口径：未充值每分钟 20 次、每天 50 次；累计购 10 credits 后每分钟 20 次、每天 1 千次。只限带 :free 后缀的模型。</p>
+    <p>是否免费：是（:free 模型）。有效期：以官方页面为准。复核日期：2026-12-03。</p>
+    <a class="terms" href="https://openrouter.ai/docs/api-reference/limits">官方条款：openrouter.ai/docs/api-reference/limits</a>
+  </div>
+
+  <div class="res-card">
+    <h3>智谱 GLM 免费模型</h3>
+    <p class="meta">中文直连 · 提供方智谱 AI <span class="pill-ok">已核实</span></p>
+    <p>官方口径：GLM-4.7-Flash、GLM-4.5-Flash、GLM-4-Flash 等标为免费文本模型，20 万上下文。具体配额以控制台为准。</p>
+    <p>是否免费：是（标注免费的模型）。有效期：以官方页面为准。复核日期：2026-12-03。</p>
+    <a class="terms" href="https://docs.bigmodel.cn/cn/guide/start/model-overview">官方条款：docs.bigmodel.cn/cn/guide/start/model-overview</a>
+  </div>
+
+  <h2>未收录</h2>
+  <div class="res-card">
+    <h3>GitHub Models</h3>
+    <p class="meta">已退役 <span class="pill-wait">不收录</span></p>
+    <p>官方页写明 2026-07-30 已完全退役，多个汇总站仍在推荐。照抄会把死链接写进清单，等官方恢复再说。</p>
+    <a class="terms" href="https://docs.github.com/en/github-models">官方说明：docs.github.com/en/github-models</a>
+  </div>
+  <div class="res-card">
+    <h3>Google Gemini 免费层 · Cerebras</h3>
+    <p class="meta">官方页未取到 <span class="pill-wait">未验证</span></p>
+    <p>官方页抓取没成功，汇总站又给不出一致数字。按规矩标未验证，不进正式清单。查清后再补。</p>
+  </div>
+
+  <h2>声明</h2>
+  <div class="card">
+    <p><b>只聚合，不担保。</b>清单内容来自第三方官方页面，本站只做整理与展示，不发放额度，不代持账号或密钥，也不保证任何条目在你需要时仍然可用。是否免费、额度多少、是否随时调整，均由提供方决定。</p>
+    <p><b>以官方为准。</b>每条附官方条款链接与复核日期。数字对不上时，以官方页面为准；发现条目失效可来信告知，核实后更新或撤下。</p>
+    <p><b>许可与再分发。</b>本清单文字按 CC-BY-4.0 发布，转载与再分发请注明出处与复核日期。条款链接指向第三方官方页，其内容的权利归各自提供方，本站不重新授权。</p>
+    <p class="note">对应协议 §1.1.11「清单」字段定义与 §2.3.1「只聚合公开信息，不担保可用性」。</p>
+  </div>
+
+  <footer><p><a href="/home">回大厅</a>·<a href="/feedback">反馈与联系</a>·<a href="mailto:2379731846@qq.com">唯一联系邮箱：2379731846@qq.com</a></p></footer>
+</div>
+</body>
+</html>
