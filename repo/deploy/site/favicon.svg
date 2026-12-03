@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="众汲之井">
+  <title>众汲之井 · drawcommons</title>
+  <rect width="64" height="64" rx="14.1" fill="#070C14"/>
+  <g stroke="#2ED9B8" stroke-width="6.3" stroke-linecap="butt">
+    <path d="M22.5 11.8V52.2"/>
+    <path d="M41.5 11.8V52.2"/>
+    <path d="M11.8 22.5H52.2"/>
+    <path d="M11.8 41.5H52.2"/>
+  </g>
+</svg>

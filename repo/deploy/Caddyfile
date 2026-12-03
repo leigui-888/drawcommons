@@ -4,7 +4,16 @@
 	email admin@drawcommons.org
 }
 
-drawcommons.org, www.drawcommons.org {
+# www 是同一份内容的一个别名，不是第二个站。301 到裸域，路径与查询串原样带走。
+# 为什么两件事都要做：canonical 是「建议」（Google 采不采另说），301 是「就是这个地址」。
+# 2026-12-04 GSC 报「重复网页，用户未选定规范网页」——当天补了全站 canonical，
+# www 这一半当时只写在待办里；canonical 收敛的是「选哪个」，301 收敛的是「有没有第二个」。
+# 用 301 不用 302：域名归属不会改回去；302 每次都要重问一次，链接权重也不传。
+www.drawcommons.org {
+	redir https://drawcommons.org{uri} 301
+}
+
+drawcommons.org {
 	encode zstd gzip
 
 	# 访问日志：docker logs 会随容器重建丢失，落盘才可回溯与统计。
