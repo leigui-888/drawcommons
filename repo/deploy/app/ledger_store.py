@@ -189,6 +189,34 @@ def _evidence_columns(evidence: dict) -> tuple:
 
 
 # ── 读：三表 → 统一条目 ──────────────────────────────────────────────────────
+# 条目内容列（**进 canonical、进 hash、进锚值**）。与 ENTRY_FIELDS 不是一回事：
+# 那个是「写入面客户端可填」，这个是「进哈希的全部列」，含服务端派生的
+# `scope` / `scope_unresolved` / `verifiability` / `rule_version`。
+#
+# ⚠ 2026-12-03 从 `SELECT *` 改成本白名单，起因是一次演练而不是一次故障：
+#   E7 的 `spec/ddl_v1.9.sql` 给三表各加一列 `signed_by`，而在改之前这里读
+#   `SELECT *`、只对 `ord` 做了例外。于是那列一进库，`entries_from` 会把
+#   `signed_by: null` 塞进每一条目 → canonical 变 → 10 条历史 hash 全部重算 →
+#   锚值从 `ab50536e…` 变成另一个值。**「只追加」在数据没动的情况下被一次
+#   ALTER TABLE 打破**，而且不会有任何报错。
+#   演练脚本 `_ops/e7/rehearse_ddl_v1.9_on_live.py` 抓到了它（链尾 1d688ee0→f575dd80）。
+#
+# 改成白名单的原则：**加列默认不进哈希**。要让某列进条目内容，必须显式写在这里，
+# 并因此重新公示锚值——那是一个需要人签字的动作，不该由一次 DDL 顺手完成。
+ENTRY_CONTENT = {
+    "give": ("give_id", "mutual_id", "from_agent_id", "to_agent_id", "category",
+             "quantity", "unit", "occurred_at", "note", "scope", "scope_unresolved",
+             "magnitude", "duration_hours", "verifiability", "window_expires_at",
+             "rule_version"),
+    "receive": ("receive_id", "mutual_id", "state", "scope", "scope_unresolved",
+                "magnitude", "duration_hours", "verifiability", "window_expires_at",
+                "rule_version", "occurred_at", "evidence_uri"),
+    "payback": ("payback_id", "mutual_id", "scope", "scope_unresolved",
+                "magnitude", "duration_hours", "verifiability", "window_expires_at",
+                "rule_version", "occurred_at"),
+}
+
+
 def entries_from(con: sqlite3.Connection) -> list[dict]:
     """把三张 append-only 表读成统一条目列表（已按**入链次序**排序）。
 
@@ -208,20 +236,21 @@ def entries_from(con: sqlite3.Connection) -> list[dict]:
     `ord` 是不参与哈希的入链序号（见 `spec/ddl_v1.10.sql`）：排序只看它，位置就不再
     由内容推出。旧库没有这一列时全部退化成旧行为（NULL 排最后、按 canonical 兜底），
     所以「代码先上、库后迁」的窗口期只是排序退步，不会 500。
+
+    ── 为什么改成按 `ENTRY_CONTENT` 取列（2026-12-03）────────────────────────
+    见上方常量的注释：`SELECT *` 会让每一次 `ALTER TABLE ADD COLUMN` 都悄悄改写
+    整条链的 hash。现在读的列是写死的，`ord` 单独取只用于排序，其余新列一概不读。
     """
     rows: list[tuple[int | None, dict]] = []
     for kind, table in TABLES:
-        for row in con.execute(f"SELECT * FROM {table}"):
+        cols = ENTRY_CONTENT[kind]
+        sel = "ord, " + ", ".join(cols)
+        for row in con.execute(f"SELECT {sel} FROM {table}"):
+            ordv = row["ord"]
             d = {"type": kind}
-            pk = f"{kind}_id"
-            ordv = None
-            for k in row.keys():
-                if k == pk:
+            for k in cols:
+                if k == f"{kind}_id":
                     d["entry_id"] = row[k]
-                elif k == "ord":
-                    # **不进条目内容**：进了就进 canonical、就进 hash，
-                    # 等于让条目自述自己在链上的位置——那不是事实，是申明。
-                    ordv = row[k]
                 else:
                     d[k] = row[k]
             if d.get("scope_unresolved"):

@@ -16,6 +16,9 @@
 | `../../spec/ddl_v1.7.sql` | **表结构增量**（SQLite，w4-ddl v1.7，跑在 v1.6 之后） | `request` 加 `poster_email` / `claimer_email` 两列（不进公开视图）、`delivered → delivered`（被拒之后才能再交）、`claimed → expired`（逾期作废）、`request_reject` 主键改为 `(request_id, seq)`、`DGB_LED_032` 改为「条数不超过交付次数」、新增 `request_reminder` 催告层。**含表重建与视图重建**：`ALTER TABLE … RENAME` 会改写引用它的触发器与视图，所以状态机触发器与 `v_public_request` 都在重建之后重做，顺序不能颠倒 |
 | `../../spec/ddl_v1.8.sql` | **表结构增量**（SQLite，w4-ddl v1.8，跑在 v1.7 之后） | `request` 加签名存证五列（`sig_kind` / `sig_payload` / `sig` / `sig_key_fp` / `sig_ref`）与三条触发器：新行必须声明来源（`DGB_LED_040`）、`http` 行必须带齐载荷/签名/指纹且载荷首行是写入面标签（`041`）、派生行不许带签名（`042`）。只加列、不重建视图、不动数据、不影响锚值 |
 
+| `../../spec/ddl_v1.10.sql` | **表结构增量**（SQLite，w4-ddl v1.10，跑在 v1.8 之后） | 三张账目表加 `ord`（入链序号，**不进哈希**）+ 三个唯一索引 + `ord` 无空值。修的是「hash 不是写入时钉死的，是每次导出按当前排序重算」——新条目只要内容排在前面就会插进链中间，把后面每条的 hash 全部重算，「只追加」被悄悄改写成「可重排」（2026-11-26 实测：两条确认当场验不过）。 |
+| `../../spec/ddl_v1.9.sql` | **表结构增量**（SQLite，e7-ddl v1.9，跑在 **v1.10 之后**——编号小、落地晚） | 授权委托：`delegation` 表（谁授权谁、可做什么、到何时）、七条触发器、`v_public_delegation` 视图；`request` 与三张账目表各加 `signed_by`。**`signed_by` 不进条目哈希**——读面按 `ledger_store.ENTRY_CONTENT` 白名单取列，新列默认不进 canonical（改前用 `SELECT *`，加这一列会让 10 条历史 hash 全部重算，2026-12-03 演练实测链尾 `1d688ee0`→`f575dd80`）。**表结构已发布，功能未启用**：条款尚未进正文，端点由 `DELEGATION_EFFECTIVE_AT` 闸住。 |
+
 **为什么 DDL 在 `../../spec/` 而不是本目录。** 发布包（`git archive`）的根有两棵树：`repo/`
 是代码与这份规范，`spec/` 是表结构。DDL 是 Apache-2.0 的实现件，本目录按 R5 只能放 CC0，
 所以它不在这里。写路径时以**本文件所在目录**为基准——原先写的是 `../ddl_w4.sql`，
