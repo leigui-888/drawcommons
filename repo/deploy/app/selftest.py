@@ -419,10 +419,11 @@ def main() -> int:
                 scan["funnel"] == 1, f"funnel={scan['funnel']}")
         T.check("读口只经 `verify_read` 一个转发点（不能自带 method/body）",
                 scan["read_funnel"] == 1, f"read_funnel={scan['read_funnel']}")
-        T.check("路由表恰好 6 条，都指向同一条通路的语义函数",
-                len(ingest.ROUTES) == 6 and set(ingest.ROUTES) == {
+        T.check("路由表恰好 8 条，都指向同一条通路的语义函数",
+                len(ingest.ROUTES) == 8 and set(ingest.ROUTES) == {
                     "/api/v1/party", "/api/v1/request", "/api/v1/entry",
-                    "/api/v1/confirm", "/api/v1/reject", "/api/v1/remind"},
+                    "/api/v1/confirm", "/api/v1/reject", "/api/v1/remind",
+                    "/api/v1/delegation", "/api/v1/delegation/revoke"},
                 str(list(ingest.ROUTES)))
         original = signing.verify
 

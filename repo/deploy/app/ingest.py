@@ -59,6 +59,26 @@ MAX_BODY = 64 * 1024
 # 故意不落库：一个能被自己刷满的计数器，落库只会变成第二种攻击面。
 RATE_PER_MINUTE = 30
 
+# 委托条款的启用日。**与《用户协议》1.25 的生效日同源**：日期在这里改，条款在
+# legal.py 改，两处必须是同一次动作——否则会出现「功能活着、条款未生效」的窗口。
+DELEGATION_EFFECTIVE_AT = "2027-01-03T00:00:00Z"
+
+# 哪个端点算 1.25.4 的哪个动作。不在表里的端点一律不接受代签（代注册永久排除）。
+DELEGATION_ACTION_BY_PATH = {
+    "/api/v1/confirm": "confirm",
+    "/api/v1/reject": "reject",
+    "/api/v1/remind": "remind",
+    "/api/v1/entry": "delivery",
+    "/api/v1/request": "request",
+}
+DELEGATION_ID_RE = re.compile(r"^dl_[0-9a-z]{8,32}$")
+
+
+def delegation_open(now: str | None = None) -> bool:
+    """条款生效前一律关着。关着时代签请求自然走不到查表那一步：
+    `X-DG-Party: a>b` 会拿整串去查公钥，查不到就是 DGB_ING_003。"""
+    return (now or ledger_store.utcnow()) >= DELEGATION_EFFECTIVE_AT
+
 PARTY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 REQUEST_RE = re.compile(r"^rq_[0-9a-z]{8,32}$")
 ENTRY_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -87,6 +107,19 @@ STATUS = {
     "DGB_ING_020": 413,   # 请求体过大
     "DGB_ING_021": 411,   # 缺 Content-Length
     "DGB_ING_022": 400,   # 发布方认领自己的单
+    # 委托（v1.9）。001–007 由 DDL 触发器抛，008 起是本层判的。
+    "DGB_DEL_001": 400,   # 委托人＝被委托人
+    "DGB_DEL_002": 400,   # 期限非法或超 90 日
+    "DGB_DEL_003": 409,   # 链式委托／互委
+    "DGB_DEL_004": 409,   # 撤销是终态
+    "DGB_DEL_005": 400,   # scope 形状非法
+    "DGB_DEL_006": 409,   # 同一对主体已有活跃委托
+    "DGB_DEL_007": 403,   # 无有效委托覆盖该动作
+    "DGB_DEL_008": 503,   # 委托功能尚未启用（公示期内）
+    "DGB_DEL_009": 404,   # 没有这条委托
+    "DGB_DEL_010": 403,   # 非当事人撤销
+    "DGB_DEL_011": 403,   # 该端点不接受代签（代注册永久排除）
+    "DGB_DEL_012": 400,   # 被委托人未登记
 }
 
 # 需求单里允许 API 直写的状态。`closed` 要等双方签名与两条账目都落库——而那两件事
@@ -164,6 +197,19 @@ CODE_HINTS = {
     "DGB_LED_040": "服务端未声明该状态行的来源；这是服务端的错，请带着时间与端点报告",
     "DGB_LED_041": "服务端未随行存证（载荷/签名/指纹缺一）；这是服务端的错，请报告",
     "DGB_LED_042": "派生行被写入了签名（时钟与派生没有钥）；这是服务端的错，请报告",
+    # —— 授权委托（v1.9）——
+    "DGB_DEL_001": "委托人不能是被委托人自己；自委托等于把代签降级成本人签",
+    "DGB_DEL_002": "starts_at 须早于 expires_at，且跨度不超过 90 日（1.25.5）",
+    "DGB_DEL_003": "禁止转委托与互委；撤销旧的那条之后再登记新的",
+    "DGB_DEL_004": "撤销是终态。要恢复就重新登记一条，并把旧的留作历史",
+    "DGB_DEL_005": "scope 是逗号分隔的枚举：confirm/reject/remind/delivery/request/party",
+    "DGB_DEL_006": "同一对主体同时只允许一条活跃委托；续期＝先撤销再登记",
+    "DGB_DEL_007": "先 POST /api/v1/delegation 登记，且 scope 要覆盖这次动作（1.25.3）",
+    "DGB_DEL_008": "委托条款仍在公示期，尚未启用；启用日见 /terms 的计划生效日",
+    "DGB_DEL_009": "delegation_id 不存在；先 GET /api/ledger/delegations 核对",
+    "DGB_DEL_010": "只有委托人或被委托人可以撤销这条委托",
+    "DGB_DEL_011": "代他人注册永久排除（1.4.4）；这个端点只能本人签",
+    "DGB_DEL_012": "被委托人须先 POST /api/v1/party 登记自己的公钥",
 }
 
 
@@ -451,10 +497,10 @@ def op_request(writer, party: str, data: dict, env: dict) -> dict:
                     or (cur["state"] == "delivered"
                         and not writer.rejected_seq(con, cur["request_id"], cur["seq"]))):
                 return writer.delivery_replay(con, data, cur)
-            res = writer.append_request(con, data, evidence)
+            res = writer.append_request(con, data, evidence, signed_by=env.get("signed_by"))
             res.update(writer.convert_delivery(con, data["request_id"]))
         else:
-            res = writer.append_request(con, data, evidence)
+            res = writer.append_request(con, data, evidence, signed_by=env.get("signed_by"))
     return res
 
 
@@ -478,7 +524,7 @@ def op_entry(writer, party: str, data: dict, env: dict) -> dict:
     _require(data, "to_agent_id", "category", "occurred_at")
     with writer.tx(commit=not env.get("dry_run")) as con:
         writer.spend_nonce(con, env["nonce"], party)
-        res = writer.append_entry(con, "give", data)
+        res = writer.append_entry(con, "give", data, signed_by=env.get("signed_by"))
     return res
 
 
@@ -687,12 +733,58 @@ def op_remind(writer, party: str, data: dict, env: dict) -> dict:
     return res
 
 
+def op_delegation(writer, party: str, data: dict, env: dict) -> dict:
+    """登记一条授权委托。**委托人自己签**（单签），被委托人不必在场。
+
+    1.25.2 要求「谁代谁」进签名覆盖范围：本端点的签名覆盖整个请求体，
+    而 delegate 就在请求体里，所以这一条是天然满足的——不需要额外的头。
+    """
+    if not delegation_open():
+        raise ledger_store.WriteError(
+            "DGB_DEL_008", f"授权委托自 {DELEGATION_EFFECTIVE_AT} 起启用；当前仍在公示期")
+    _no_extra(data, ("delegation_id", "delegate", "scope", "starts_at", "expires_at", "note"))
+    _require(data, "delegation_id", "delegate", "starts_at", "expires_at")
+    did = str(data["delegation_id"])
+    if not DELEGATION_ID_RE.match(did):
+        raise ledger_store.WriteError("DGB_ING_009", "delegation_id 形状：dl_ + 8–32 位小写字母数字")
+    delegate = str(data["delegate"])
+    if not PARTY_RE.match(delegate):
+        raise ledger_store.WriteError("DGB_ING_009", "delegate 形状：1–64 位 [A-Za-z0-9_.:-]")
+    scope = str(data.get("scope") or ledger_store.DELEGATION_DEFAULT_SCOPE).strip()
+    note = data.get("note")
+    if note is not None and len(str(note)) > 200:
+        raise ledger_store.WriteError("DGB_ING_009", "note 上限 200 字符")
+    with writer.tx(commit=not env.get("dry_run")) as con:
+        writer.spend_nonce(con, env["nonce"], party)
+        if con.execute("SELECT 1 FROM party WHERE party_id=?", (delegate,)).fetchone() is None:
+            raise ledger_store.WriteError("DGB_DEL_012", f"被委托人 {delegate} 尚未登记公钥")
+        res = ledger_store.create_delegation(
+            con, did, party, delegate, scope,
+            str(data["starts_at"]), str(data["expires_at"]), note)
+    return res
+
+
+def op_delegation_revoke(writer, party: str, data: dict, env: dict) -> dict:
+    """撤销。委托人或被委托人都能撤，即时生效，不需对方同意（1.25.5）。"""
+    if not delegation_open():
+        raise ledger_store.WriteError(
+            "DGB_DEL_008", f"授权委托自 {DELEGATION_EFFECTIVE_AT} 起启用；当前仍在公示期")
+    _no_extra(data, ("delegation_id",))
+    _require(data, "delegation_id")
+    with writer.tx(commit=not env.get("dry_run")) as con:
+        writer.spend_nonce(con, env["nonce"], party)
+        res = ledger_store.revoke_delegation(con, str(data["delegation_id"]), party)
+    return res
+
+
 ROUTES = {"/api/v1/party": op_party,
           "/api/v1/request": op_request,
           "/api/v1/entry": op_entry,
           "/api/v1/confirm": op_confirm,
           "/api/v1/reject": op_reject,
-          "/api/v1/remind": op_remind}
+          "/api/v1/remind": op_remind,
+          "/api/v1/delegation": op_delegation,
+          "/api/v1/delegation/revoke": op_delegation_revoke}
 
 
 def parse_body(body: bytes) -> dict:
@@ -939,9 +1031,24 @@ class Handler(BaseHTTPRequestHandler):
                 data = None
                 hint = None
             party, key_fp, env = signing.verify(
-                self.headers, "POST", path, body, lookup_key, hint_pubkey=hint)
+                self.headers, "POST", path, body, lookup_key, hint_pubkey=hint,
+                # 条款未生效时保持 False：`a>b` 会拿整串查公钥、查不到即 003。
+                # 与 signing 侧的「默认 False」是两层：那里是默认值，这里是运行期开关。
+                allow_delegation=delegation_open())
             if data is None:
                 data = parse_body(body)
+            # 代签：签名只证明「bob 声称代 alice」。授权在库里，不在这里（1.25.3）。
+            # 条款未生效时上面那个 allow_delegation 已经是 False，这段根本走不到。
+            if env.get("signed_by"):
+                act = DELEGATION_ACTION_BY_PATH.get(path)
+                if act is None:
+                    raise ledger_store.WriteError(
+                        "DGB_DEL_011", f"{path} 不接受代签：代他人注册永久排除（1.4.4）")
+                if not ledger_store.delegation_allows(
+                        DB_PATH, env["owning"], env["signed_by"], act):
+                    raise ledger_store.WriteError(
+                        "DGB_DEL_007",
+                        f"没有覆盖 {act} 的有效委托：先登记，且 scope 要含 {act}")
             LIMITER.check(party)
             # 演练开关（2026-11-15）：`?dry_run=1` 或 `X-DG-Dry-Run: 1`。
             # 两种都给，是因为有的客户端改不了 URL。**查询串不参与签名**——

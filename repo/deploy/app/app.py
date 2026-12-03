@@ -120,8 +120,8 @@ from ledger_hash import GENESIS, build_chain, canonical, verify_chain
 # 里再写一遍：两份实现的失败方式不是报错，而是「写进去的 hash 与读出来的链对不上」，
 # 且只在第三方复算时暴露。
 from ledger_store import (REQUEST_STATES, decode_cursor, load_confirmations,
-                          load_entries, load_request_detail, load_request_evidence,
-                          load_request_page)
+                          load_delegations, load_entries, load_request_detail,
+                          load_request_evidence, load_request_page, signed_by_map)
 
 # 三件套的公示文本。由 `_ops/build_legal_pages.py` 从 Markdown 生成，勿手改：
 # 里面装的是原文（逐字节）与预渲染好的 HTML。运行时不解析 Markdown——一份法律
@@ -465,6 +465,10 @@ BADGES = [
 # 2026-12-03 从 11-25 改成 12-03：生效条件由四项改为三项（原③「经律师书面答复」与
 # 1.20.2 承接日改为条件式功能闸，不阻碍文本生效），承诺集变更故升版本串 v2.2 r2。
 # **第五次重新起算**，期满 2027-01-02，计划生效日随之顺延为 01-03。
+#
+# 2026-12-03 当日第二次：条款定稿，升 v2.2 r3（补 0.3、新增 1.25、1.9.6／1.13.4 两处
+# 暂定改平台设定值）。**起算日不变**——同一天两次变更，起算日只能有一个，仍是 12-03；
+# 若把起算日往后挪，页面上就会出现「文本今天才定稿、公示却已走了几天」的假话。
 DISCLOSURE_START = "2026-12-03"     # 本轮公示起算日（11-12 首次；11-14、11-17、11-25、12-03 四次重新起算）
 DISCLOSURE_DAYS = 30
 PLANNED_EFFECTIVE = "2027-01-03"
@@ -486,11 +490,11 @@ def _notice_bar(lang: str = "zh") -> str:
     不是某一页的补充说明。"""
     if lang == "en":
         return ('<div class="notice"><div class="wrap">'
-                '<b>Protocol v2.2-r2 is published for comment — not yet in force.</b>'
+                '<b>Protocol v2.2-r3 is published for comment — not yet in force.</b>'
                 f'<span>Effective date planned for {PLANNED_EFFECTIVE}, subject to three conditions. '
                 '<a href="/terms">Notice page (Chinese)</a></span></div></div>')
     return ('<div class="notice"><div class="wrap">'
-            '<b>协议 v2.2-r2 公示中，尚未生效。</b>'
+            '<b>协议 v2.2-r3 公示中，尚未生效。</b>'
             f'<span>计划生效日 {PLANNED_EFFECTIVE}，以三项条件全部满足为前提。'
             '<a href="/terms">公示页</a></span></div></div>')
 
@@ -1544,6 +1548,19 @@ NOTICES = [
     {
         "date": "2026-12-03",
         "tag": "协议",
+        "title": "协议条款定稿：补 0.3 版本变更范围、新增 1.25 授权委托、两处暂定值改为平台设定值",
+        "desc": "① 补 0.3（0.3.1–0.3.5）——1.11.2、1.11.4 引用的 0.3.1／0.3.4 此前在正文里并不存在，"
+                "属空引用；② 新增 1.25 授权委托（1.25.1–1.25.8）与 1.1.18 定义；"
+                "③ 1.9.6 责任上限、1.13.4 管辖两处由「暂定／待律师确认」改为平台设定值，"
+                "并废止 1.13.4「管辖法院在回填前，本条不得作为生效条款发布」一句；"
+                "④ 连带修订 §0 效力说明、1.11.2、1.4.4、1.5.4、1.6.2 第 2 项。"
+                "属主版本变更，版本串升 v2.2-r3；同日第二次变更，公示起算日不变（仍 12-03），"
+                "期满 2027-01-02、计划生效日 2027-01-03。",
+        "href": "/download/notice-20261203b.md",
+    },
+    {
+        "date": "2026-12-03",
+        "tag": "协议",
         "title": "协议生效条件解冻：四项改三项，律师回函与承接日改为条件式功能闸",
         "desc": "原条件③「附录 B 经律师书面答复」与 1.20.2「公共实体承接日」都是尚未发生的动作，"
                 "却写成文本生效前提——承接不开始，文本就永远等不到。今一并移出生效前提，"
@@ -1614,7 +1631,7 @@ def _topbar(lang: str = "zh") -> str:
     latest = NOTICES[0]
     title = "Privacy policy" if en else "隐私政策"
     agree = "User agreement" if en else "用户协议"
-    # 版本串只认一个源：legal.py 里三份的 `version`（v2.2-r2）。这里不再抄一份——
+    # 版本串只认一个源：legal.py 里三份的 `version`（v2.2-r3）。这里不再抄一份——
     # 抄一份的后果是「正文升了、顶栏没升」，而页面上两个字串并排给人看。
     ver = legal.DOCS[0]["version"].replace("-r", " r")
     ann_text = (f"{latest['title']} ({latest['date']}) — notice in Chinese" if en
@@ -1699,6 +1716,8 @@ __ANCHOR__
   <li><a href="/api/ledger/items">/api/ledger/items</a><span>全部账目条目，逐条带哈希</span></li>
   <li><a href="/api/ledger/verify">/api/ledger/verify</a><span>链校验结果：ok / first_bad / items</span></li>
   <li><a href="/api/ledger/export">/api/ledger/export</a><span>导出件原文，它的 sha256 就是锚值</span></li>
+  <li><a href="/api/ledger/delegations">/api/ledger/delegations</a><span>委托登记：谁委托了谁、范围、起止、是否已撤销（不含登记时的私下备注）</span></li>
+  <li><a href="/api/ledger/signed-by">/api/ledger/signed-by</a><span>代签者：<code>entry_id</code> → 代签人，只列被代签过的条目</span></li>
 </ul>
 
 <h2>说明</h2>
@@ -1778,6 +1797,10 @@ __ANCHOR__
   <li><a href="/api/ledger/items">/api/ledger/items</a><span>Every entry, each carrying its hash</span></li>
   <li><a href="/api/ledger/verify">/api/ledger/verify</a><span>Chain verification: ok / first_bad / items</span></li>
   <li><a href="/api/ledger/export">/api/ledger/export</a><span>The exported bytes; their sha256 is the anchor</span></li>
+  <li><a href="/api/ledger/delegations">/api/ledger/delegations</a><span>Delegations: who authorised whom,
+    for which actions, from when to when, and whether revoked (the private note is not published)</span></li>
+  <li><a href="/api/ledger/signed-by">/api/ledger/signed-by</a><span>Acting signers:
+    <code>entry_id</code> → the delegate, listing only entries signed on someone else's behalf</span></li>
 </ul>
 
 <h2>Notes</h2>
@@ -2332,11 +2355,16 @@ def render_request_detail(detail: dict) -> bytes:
             mark = " · 服务端派生（无签名）"
         else:
             mark = " · 未存证（v1.8 之前）"
+        # 代签（v1.9）：这一行不是本人签的。归属仍是「发布方 / 认领方」那一格，
+        # 代签者只说「谁按下了这一下」——两者分开写，免得被读成「这单换人了」。
+        if h.get("signed_by"):
+            mark += f' · 由 <code>{esc(h["signed_by"])}</code> 代签'
         steps.append(f'<li>{_state_chip(h["state"])}'
                      f'<span class="plain"> 第 {h["seq"]} 行{mark}</span>'
                      f'<time>{esc(h["created_at"])}</time>{note}</li>')
 
     if detail["entries"]:
+        any_sb = any(e.get("signed_by") for e in detail["entries"])
         erows = []
         for e in detail["entries"]:
             if e.get("confirmed"):
@@ -2347,13 +2375,21 @@ def render_request_detail(detail: dict) -> bytes:
                 cell = "尚未确认"
             else:
                 cell = ("不需要——它由那次交付提交推出，<br>提交本身已经签过名")
+            sb_cell = (f'<td class="plain"><code>{esc(e["signed_by"])}</code></td>'
+                       if any_sb else "")
             erows.append(f'<tr><td><code>{esc(e["type"])}</code></td>'
                          f'<td><code>{esc(e["entry_id"])}</code></td>'
                          f'<td class="hash">{esc(e["hash"])}</td>'
-                         f'<td class="plain">{cell}</td></tr>')
-        entries = ('<table class="conds"><tr><th>类型</th><th>entry_id</th>'
-                   '<th>hash（从链上重算）</th><th>受方确认</th></tr>'
+                         f'<td class="plain">{cell}</td>{sb_cell}</tr>')
+        head = ('<th>类型</th><th>entry_id</th><th>hash（从链上重算）</th><th>受方确认</th>'
+                + ("<th>代签</th>" if any_sb else ""))
+        entries = ('<table class="conds"><tr>' + head + '</tr>'
                    + "".join(erows) + "</table>")
+        if any_sb:
+            entries += ('<p class="plain">「代签」一列记的是<b>谁按下了这一下</b>：'
+                        '这一条账目由被委托人代为提交，归属方仍是上面的发布方与认领方'
+                        '（1.25.6）。委托登记本身见 '
+                        '<a href="/api/ledger/delegations">/api/ledger/delegations</a>。</p>')
     else:
         entries = ('<div class="empty">这一单还没到 <code>delivered</code>，'
                    '账本里没有对应账目。交付时会同时生成两条（<code>give</code> + '
@@ -2533,7 +2569,7 @@ def render_terms() -> bytes:
     )
     body = f"""
 <div class="status">
-  <div class="row"><span class="k">版本串</span><span class="v">v2.2-r2（三份一致）</span></div>
+  <div class="row"><span class="k">版本串</span><span class="v">v2.2-r3（三份一致）</span></div>
   <div class="row"><span class="k">状态</span><span class="v hot">公示中，尚未生效</span></div>
   <div class="row"><span class="k">当前形态</span><span class="v">只读站：不设注册、不开写入通道；涉成员权利与承接的条款为条件式条款，若开放注册或发生主体承接，方启用</span></div>
   <div class="row"><span class="k">公示起算</span><span class="v">{DISCLOSURE_START}（重新起算；首次公示 2026-11-12）</span></div>
@@ -2549,7 +2585,8 @@ def render_terms() -> bytes:
    1.19.1–1.19.3、1.22.1 的许可表述按仓库实际更正（仓库自基线起一直是
    Apache-2.0／CC0／CC-BY-SA／CC-BY，从未用过 AGPL），条款编号与结构未变；
    2026-12-03 生效条件由四项改为三项、升版本串为 <code>v2.2-r2</code>（原③律师回函与
-   1.20.2 承接日改为条件式功能闸，不阻碍文本生效）。
+   1.20.2 承接日改为条件式功能闸，不阻碍文本生效）；同日第二次变更，条款定稿并升
+   <code>v2.2-r3</code>（补 0.3、新增 1.25、两处暂定值改为平台设定值），<b>起算日不变</b>。
    所以上面写的是 {DISCLOSURE_START} 而不是 11-12。</p>
 
 <h2>三份文本</h2>
@@ -2596,8 +2633,10 @@ def render_terms() -> bytes:
    2026-11-14　两处修订同日发布，公示期均自该日重新起算：① 账本结构升级，隐私政策附录补一处事实性更正；② v2.1-r6 数值回填（N／M／K＝12／60／3、准入 3 次、责任上限与管辖法院填暂定值、注销后保留 30 天、泄露通知 72 小时），条款结构与编号未变；
    2026-11-17　产品号由 2.1 升为 2.2、三份同升 <b>v2.2-r1</b>（修订号自 2.2 重计），公示期自该日重新起算；同日修订两处正文：① 1.18.2 资源型捐助的场景补入实物、劳务、服务、人力（此前条款只列算力／云资源／域名／CDN／签名证书，站点名录页却已写「只接受资源型支持：实物、劳务、服务」，两边必须同一件事）；② 隐私 3.5.1 背书关系解除后的保留期由「90 日（暂定值，待律师确认）」定稿为 90 日。版本串与起算日均未变，条款编号与结构未变；
    2026-11-25　<b>许可表述更正</b>：用户协议 1.19.1–1.19.3、1.22.1 改为与仓库实际一致——代码 Apache-2.0、<code>repo/spec/</code> CC0-1.0、文档 CC-BY-SA-4.0、数据 CC-BY-4.0（与 <code>repo/NOTICE</code> 分层一一对应；仓库自基线 <code>84cf110</code> 起从未使用 AGPL，<code>git log</code> 可核），1.19.1 的理由段一并重写（删去 copyleft 论证，「不可圈地」改由 1.19.3 与 1.19.7 承接）。条款编号与结构未变，公示期自该日<b>第四次</b>重新起算，计划生效日顺延为 2026-12-26；
-   2026-12-03　<b>条件解冻（v2.2 r2）</b>：生效条件由四项改为三项——原③「附录 B 第 2、3、4 项经律师书面答复」删去，原④递补为③；该项与 1.20.2「公共实体承接日」一并改为<b>条件式功能闸</b>，涉成员条款若开放注册、承接类条款若发生承接，方启用，均不阻碍文本生效。因承诺集变更升版本串，公示期自该日<b>第五次</b>重新起算，计划生效日顺延为 2027-01-03。</p>
+   2026-12-03　<b>条件解冻（v2.2 r2）</b>：生效条件由四项改为三项——原③「附录 B 第 2、3、4 项经律师书面答复」删去，原④递补为③；该项与 1.20.2「公共实体承接日」一并改为<b>条件式功能闸</b>，涉成员条款若开放注册、承接类条款若发生承接，方启用，均不阻碍文本生效。因承诺集变更升版本串，公示期自该日<b>第五次</b>重新起算，计划生效日顺延为 2027-01-03。
+   2026-12-03　<b>条款定稿（v2.2 r3）</b>：同日第二次变更，<b>起算日与计划生效日均不变</b>。① 补 <b>0.3 版本变更范围</b>（0.3.1–0.3.5）——1.11.2、1.11.4 引用的 0.3.1／0.3.4 此前在正文里并不存在；② 新增 <b>1.25 授权委托</b>（1.25.1–1.25.8）与 1.1.18 定义；③ 1.9.6 责任上限、1.13.4 管辖两处由「暂定／待律师确认」改为<b>平台设定值</b>，并废止 1.13.4「管辖法院在回填前，本条不得作为生效条款发布」一句；④ 连带修订 §0 效力说明、1.11.2、1.4.4、1.5.4、1.6.2 第 2 项。属主版本变更，故升版本串；条款编号一律顺排。</p>
 <p class="plain" style="margin:.6rem 0 0;font-size:.82rem">历次变更公告：
+   <a href="/download/notice-20261203b.md">条款定稿（2026-12-03）</a>　·　
    <a href="/download/notice-20261203.md">生效条件解冻（2026-12-03）</a>　·　
    <a href="/download/notice-20261125b.md">协议许可表述更正（2026-11-25）</a>　·　
    <a href="/download/notice-20261114b.md">v2.1 r6 数值回填（2026-11-14）</a>　·　
@@ -2605,7 +2644,7 @@ def render_terms() -> bytes:
 """
     return _page(
         "协议公示 · 众汲之井",
-        "众汲之井三件套（用户协议、隐私政策、免责声明）v2.2-r2 公示页："
+        "众汲之井三件套（用户协议、隐私政策、免责声明）v2.2-r3 公示页："
         "全文、三项生效条件、两道条件式功能闸与当前状态，附可自行核对的文本指纹。",
         _hero("协议公示",
               "三份文本、一个版本串，公示中——尚未生效。",
@@ -3108,6 +3147,30 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, body, "application/json; charset=utf-8")
         elif path == "/api/ledger/export":
             self._send(200, LEDGER.export_bytes, "application/json; charset=utf-8")
+        # 委托登记（v1.9）：**可变状态，不进哈希链**（1.25.8）。读的是
+        # `v_public_delegation`，与页面同一个函数——不输出 note，只出
+        # 「谁委托了谁、范围、起止、是否已撤销」。撤销过的保留（revoked=1），
+        # 因为「那一次当时有没有效」只能靠它核（1.25.7）。
+        elif path == "/api/ledger/delegations":
+            rows = load_delegations(DB_PATH)
+            body = json.dumps(
+                {"endpoint": "delegations", "count": len(rows),
+                 "notice": "委托登记是可变状态，不进入账本哈希链；锚值只由三类账目算出。",
+                 "items": rows},
+                ensure_ascii=False, indent=2,
+            ).encode("utf-8")
+            self._send(200, body, "application/json; charset=utf-8")
+        # 代签落点（1.25.6）：entry_id → 代签者。**不并进 items**——items 的字节
+        # 就是导出件，加一个键就改锚值。这里只出非空项，直签不进表。
+        elif path == "/api/ledger/signed-by":
+            rows = signed_by_map(DB_PATH)
+            body = json.dumps(
+                {"endpoint": "signed-by", "count": len(rows),
+                 "notice": "只说这一条由谁代签；归属主体仍是条目里的那一方（1.25.6）。",
+                 "items": rows},
+                ensure_ascii=False, indent=2, sort_keys=True,
+            ).encode("utf-8")
+            self._send(200, body, "application/json; charset=utf-8")
         # 发现口（r6 · 需求发布页的数据源）。只读、不验签、不碰链：
         # 它读的是需求单，不是账目，所以既不改锚值，也不依赖 Ledger 的内存链。
         # 单条的存证（v1.8）排在前面：`/api/v1/requests/<id>/evidence` 与

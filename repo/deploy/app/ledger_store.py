@@ -125,9 +125,9 @@ class WriteError(Exception):
         这单已经存在（014），条目主键撞车说明这个 id 用过了（017）。
         """
         msg = str(exc)
-        m = re.search(r"DGB_LED_(\d{3})", msg)
+        m = re.search(r"DGB_(LED|DEL)_(\d{3})", msg)
         if m:
-            return cls(f"DGB_LED_{m.group(1)}", msg)
+            return cls(f"DGB_{m.group(1)}_{m.group(2)}", msg)
         if "UNIQUE constraint failed: party.pubkey" in msg:
             return cls("DGB_ING_012", "该公钥已登记在另一个主体名下")
         if "UNIQUE constraint failed: request.request_id" in msg:
@@ -499,6 +499,21 @@ def load_request_detail(db_path: str, request_id: str) -> dict | None:
         for e in pair:
             e["confirmed"] = confs.get((e["type"], e["entry_id"]))
 
+        # 代签者（v1.9）：条目表上的 `signed_by` 不进链，只作标注。
+        # 表可能没有这一列（v1.9 未迁），读失败就当没有——单页不该因此 500。
+        sbmap: dict[str, str] = {}
+        try:
+            for kind in ("give", "receive", "payback"):
+                for row in con.execute(
+                        f"SELECT {kind}_id AS eid, signed_by FROM ledger_{kind}"
+                        " WHERE mutual_id=?", (mutual,)):
+                    if row["signed_by"]:
+                        sbmap[row["eid"]] = row["signed_by"]
+        except sqlite3.OperationalError:
+            sbmap = {}
+        for e in pair:
+            e["signed_by"] = sbmap.get(e["entry_id"])
+
         # 拒收层（v1.6 / 多轮 v1.7）。表可能不存在——与上面 `entry_confirm`
         # 同样的容错：旧库升到一半时，单页不该整页 500，只是「没有拒收记录」。
         # 单页要按**轮次**列：一张被拒过两次的单，只显示最后一条会让人以为
@@ -729,7 +744,8 @@ class Writer:
         return {"created": False, "attached": False}
 
     # ── 需求单 ──────────────────────────────────────────────────────────────
-    def append_request(self, con, body: dict, evidence: dict) -> dict:
+    def append_request(self, con, body: dict, evidence: dict,
+                       signed_by: str | None = None) -> dict:
         """追加一行需求状态。`seq` 与 `created_at` 由服务端算，不接受客户端自带。
 
         `created_at` 记的是**本行落库时间**，不是首行时间。公开视图的 90 天规则
@@ -752,6 +768,10 @@ class Writer:
         为什么必填而不是可选：可选等于「以后会有人忘」，而忘了之后库里多出来的那一行
         与别的行长得一模一样，只有专门去查才发现。库里 `trg_request_sig_required`
         与这里各判一次——库里的那条是底线，这里的这条只为把错误信息说得更像人话。
+
+        `signed_by`（v1.9）记「这一行是谁代谁签的」：`None` 是本人签，非空是被委托人
+        的 `party_id`，归属仍是 `requested_by`。列不存在时静默略过——「代码先上、库后迁」
+        的窗口期里不该因为一列还没加就写不进去（同 `ord` 那段的处理）。
         """
         rid = body["request_id"]
         sig_cols = _evidence_columns(evidence)
@@ -759,27 +779,35 @@ class Writer:
             "SELECT COALESCE(MAX(seq),0)+1 FROM request WHERE request_id=?", (rid,)
         ).fetchone()[0]
         now = utcnow()
+        cols = ("request_id, seq, state, category, need_desc, window_expires_at,"
+                " requested_by, claim_agent_id, evidence_uri, occurred_at, created_at, note,"
+                " poster_email, claimer_email, sig_kind, sig_payload, sig, sig_key_fp, sig_ref")
+        vals = [rid, seq, body["state"], body["category"], body["need_desc"],
+                body.get("window_expires_at") or "", body["requested_by"],
+                body.get("claim_agent_id"), body.get("evidence_uri"),
+                body.get("occurred_at"), now, body.get("note"),
+                body.get("poster_email") or None, body.get("claimer_email") or None,
+                *sig_cols]
+        if signed_by and "signed_by" in {r[1] for r in con.execute("PRAGMA table_info(request)")}:
+            cols += ", signed_by"
+            vals.append(signed_by)
         con.execute(
-            "INSERT INTO request(request_id, seq, state, category, need_desc, window_expires_at,"
-            " requested_by, claim_agent_id, evidence_uri, occurred_at, created_at, note,"
-            " poster_email, claimer_email, sig_kind, sig_payload, sig, sig_key_fp, sig_ref)"
-            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (rid, seq, body["state"], body["category"], body["need_desc"],
-             body.get("window_expires_at") or "", body["requested_by"],
-             body.get("claim_agent_id"), body.get("evidence_uri"),
-             body.get("occurred_at"), now, body.get("note"),
-             body.get("poster_email") or None, body.get("claimer_email") or None,
-             *sig_cols))
+            f"INSERT INTO request({cols}) VALUES({','.join('?' * len(vals))})",
+            tuple(vals))
         return {"request_id": rid, "seq": seq, "created_at": now,
                 "evidence": evidence.get("kind")}
 
     # ── 账目条目 ────────────────────────────────────────────────────────────
-    def append_entry(self, con, kind: str, body: dict) -> dict:
+    def append_entry(self, con, kind: str, body: dict, signed_by: str | None = None) -> dict:
         """追加一条账目，并返回它在链上的位置与哈希。
 
         哈希必须在**同一事务内**算：`hash` 依赖 `prev_hash`，而 `prev_hash` 依赖排序后
         的前一条。提交之后再算，中间插进来的一条会让返回的哈希作废，而客户端拿它去
         签名（第 04 步的双签）就会签在一个已经不存在的链位置上。
+
+        `signed_by`（v1.9）是**代签者**，不是归属方：`None` 是本人签。它**不进哈希链**
+        （`ENTRY_CONTENT` 白名单里没有它），因此落这一列不改变锚值——1.25.6 说的
+        「这一条由谁代签，该字段公开可查」靠的就是它。
         """
         cols = ENTRY_FIELDS[kind]
         unknown = sorted(set(body) - set(cols) - {"kind", "rule_version"})
@@ -816,6 +844,9 @@ class Writer:
                 " SELECT ord FROM ledger_give UNION ALL"
                 " SELECT ord FROM ledger_receive UNION ALL"
                 " SELECT ord FROM ledger_payback)").fetchone()[0]
+        # 代签者（v1.9）。列不在时略过，理由同 `ord`：库没跟上不该让写入失败。
+        if signed_by and "signed_by" in have_cols:
+            values["signed_by"] = signed_by
         names = ",".join(values)
         marks = ",".join("?" * len(values))
         con.execute(f"INSERT INTO ledger_{kind}({names}) VALUES({marks})", tuple(values.values()))
@@ -1032,6 +1063,26 @@ class Writer:
                                   (mutual_id,)).fetchone()
                 for kind in ("give", "receive")}
 
+    def signed_by_of(self, con, request_id: str, seq: int) -> str | None:
+        """某一行需求状态的代签者；本人签或列还没加（v1.9 未迁）时回 `None`。
+
+        为什么查表而不是从调用方传进来：`convert_delivery` 有两条入口（首次交付、
+        凭据重放后的修复），只有一条手里握着请求的 `env`。从库里那一行读，
+        两条入口的口径就不会分叉——这与「转换的输入只取库里那一行」是同一条理由。
+        """
+        try:
+            row = con.execute(
+                "SELECT signed_by FROM request WHERE request_id=? AND seq=?",
+                (request_id, seq)).fetchone()
+        except sqlite3.OperationalError:
+            return None
+        if row is None:
+            return None
+        try:
+            return row["signed_by"]
+        except (IndexError, KeyError):
+            return None
+
     def convert_delivery(self, con, request_id: str) -> dict:
         """把一条已落库的 `delivered` 行转成 `give` + `receive` 两条账目。
 
@@ -1072,6 +1123,9 @@ class Writer:
         give_id, receive_id, round_no = self.delivery_ids(con, request_id, row["seq"])
         if round_no < 1:
             raise WriteError("DGB_LED_029", "交付行不存在，无法生成账目")
+        # 代签者跟着走（v1.9）：这次交付若是被委托人签的，两条账目也记着是谁代签的。
+        # 只记「谁」不记「归属」——归属仍是 `from_agent_id` / 需求单那一方（1.25.6）。
+        sb = self.signed_by_of(con, request_id, row["seq"])
 
         # give：认领方（提交 delivered 的那一方，也就是签名主体）给发布方。
         # 这一条与 `/api/v1/entry` 的「give 的给方必须就是签名者本人」是同一个规则，
@@ -1086,7 +1140,7 @@ class Writer:
             "unit": None,
             "occurred_at": row["occurred_at"],
             "note": None,
-        })
+        }, signed_by=sb)
         # receive：交付这件事本身的凭据侧。state 固定 'delivered'——它记的是「已交付」，
         # 不随后续状态变化改写（append-only，且 `receive` 没有确认这一档）。
         self.append_entry(con, "receive", {
@@ -1095,7 +1149,7 @@ class Writer:
             "state": "delivered",
             "occurred_at": row["occurred_at"],
             "evidence_uri": row["evidence_uri"],
-        })
+        }, signed_by=sb)
 
         # hash 在两条都落库之后再取一次。`append_entry` 返回的是「插入那一刻」的位置，
         # 而第二条的插入可能改变第一条的 `prev_hash`（排序取决于 canonical 字节，
@@ -1253,3 +1307,121 @@ class Writer:
         con.execute("DELETE FROM ingest_nonce WHERE seen_at < ?", (cutoff,))
         con.execute("INSERT INTO ingest_nonce(nonce, party_id, seen_at) VALUES(?,?,?)",
                     (nonce, party_id, now))
+
+
+# ── 委托登记（v1.9）：读写都放这里，页面与接口共用同一口径 ─────────────────────
+# 这张表**不进哈希链**：它是可变状态（撤销要能落库），锚值只由三类账目算出。
+# 所以这里所有函数都不碰 entries_from / canonical。
+DELEGATION_ACTIONS = ("confirm", "reject", "remind", "delivery", "request", "party")
+DELEGATION_DEFAULT_SCOPE = "confirm,reject,remind"
+DELEGATION_MAX_DAYS = 90
+
+
+def public_delegations(con) -> list[dict]:
+    """公开读口：只出 `v_public_delegation` 的列，**不出 note**（那是登记时的私下说明）。"""
+    rows = con.execute(
+        "SELECT delegation_id, delegator, delegate, scope, starts_at, expires_at, revoked"
+        "  FROM v_public_delegation ORDER BY starts_at, delegation_id").fetchall()
+    return [dict(r) for r in rows]
+
+
+def load_delegations(db_path: str) -> list[dict]:
+    """只读打开，供 app（只读进程）用。
+
+    表不存在时回空列表而不是抛错：**代码先上、库后迁**的窗口期里，页面应当显示
+    「暂无登记」，而不是整页 500——那会把一次迁移未做变成一次站点故障。
+    """
+    try:
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        try:
+            return public_delegations(con)
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+
+
+def signed_by_map(db_path: str) -> dict[str, str]:
+    """entry_id → 代签者 party_id。只出非空的那些。
+
+    **不并进条目 dict**：条目 dict 会进 `canonical`、进 hash、进导出件字节。
+    加一个键就是改锚值，哪怕值是 null——v1.9 演练抓到的正是这个。
+    """
+    out: dict[str, str] = {}
+    try:
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            for kind, table in TABLES:
+                pk = f"{kind}_id"
+                for row in con.execute(
+                        f"SELECT {pk}, signed_by FROM {table} WHERE signed_by IS NOT NULL"):
+                    if row[1]:
+                        out[row[0]] = row[1]
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return {}
+    return out
+
+
+def create_delegation(con, delegation_id: str, delegator: str, delegate: str,
+                      scope: str, starts_at: str, expires_at: str,
+                      note: str | None = None) -> dict:
+    """登记一条委托。合法性由触发器兜底（自委、期限、链式、scope 形状），
+    这里不重复判——两份判定迟早不一致，而触发器那份是库级别的，绕不过去。"""
+    con.execute(
+        "INSERT INTO delegation(delegation_id, delegator, delegate, scope, starts_at,"
+        " expires_at, created_at, note) VALUES(?,?,?,?,?,?,?,?)",
+        (delegation_id, delegator, delegate, scope, starts_at, expires_at, utcnow(), note))
+    return {"delegation_id": delegation_id, "delegator": delegator, "delegate": delegate,
+            "scope": scope, "starts_at": starts_at, "expires_at": expires_at, "created": True}
+
+
+def revoke_delegation(con, delegation_id: str, by: str) -> dict:
+    """撤销。撤销是终态（触发器 DGB_DEL_004 拦复活），重复撤销幂等。"""
+    row = con.execute(
+        "SELECT delegator, delegate, revoked_at FROM delegation WHERE delegation_id=?",
+        (delegation_id,)).fetchone()
+    if row is None:
+        raise WriteError("DGB_DEL_009", f"没有这条委托：{delegation_id}")
+    if by not in (row["delegator"], row["delegate"]):
+        raise WriteError("DGB_DEL_010", "只有委托人或被委托人可以撤销")
+    if row["revoked_at"]:
+        return {"delegation_id": delegation_id, "revoked": True,
+                "already": True, "revoked_at": row["revoked_at"]}
+    now = utcnow()
+    con.execute("UPDATE delegation SET revoked_at=?, revoked_by=? WHERE delegation_id=?",
+                (now, by, delegation_id))
+    return {"delegation_id": delegation_id, "revoked": True,
+            "already": False, "revoked_at": now}
+
+
+def delegation_allows(db_path: str, delegator: str, delegate: str, action: str,
+                      at: str | None = None) -> dict | None:
+    """代签放行判定：**只查这张表**。
+
+    签名能证明「签字的是谁、他声称代谁」，证明不了「委托人授权过他」（1.25.3）。
+    登记已撤销、已过期、不覆盖该动作的，一律不放行——包括「事后追认」，
+    因为账本只追加，追认改不了已经写下的行。
+    """
+    at = at or utcnow()
+    try:
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        try:
+            row = con.execute(
+                "SELECT * FROM delegation WHERE delegator=? AND delegate=?"
+                " AND revoked_at IS NULL ORDER BY starts_at DESC LIMIT 1",
+                (delegator, delegate)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return None
+    if row is None:
+        return None
+    if not (row["starts_at"] <= at <= row["expires_at"]):
+        return None
+    if action not in [a.strip() for a in str(row["scope"]).split(",")]:
+        return None
+    return dict(row)
