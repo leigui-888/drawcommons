@@ -461,9 +461,13 @@ BADGES = [
 # 以仓库为准更正后页顶摘要改变，**第四次重新起算**。随之把计划生效日从 12-21
 # 挪到 12-26：起算日 + 30 日期满为 12-25，若还写 12-21，页面会同时印着
 # 「公示期未满」与「已到计划生效日」，两句里必有一句是假话。
-DISCLOSURE_START = "2026-11-25"     # 本轮公示起算日（11-12 首次；11-14、11-17、11-25 三次重新起算）
+#
+# 2026-12-03 从 11-25 改成 12-03：生效条件由四项改为三项（原③「经律师书面答复」与
+# 1.20.2 承接日改为条件式功能闸，不阻碍文本生效），承诺集变更故升版本串 v2.2 r2。
+# **第五次重新起算**，期满 2027-01-02，计划生效日随之顺延为 01-03。
+DISCLOSURE_START = "2026-12-03"     # 本轮公示起算日（11-12 首次；11-14、11-17、11-25、12-03 四次重新起算）
 DISCLOSURE_DAYS = 30
-PLANNED_EFFECTIVE = "2026-12-26"
+PLANNED_EFFECTIVE = "2027-01-03"
 
 # 页面上印的指纹不写死：启动时对 raw 现算。写死的指纹迟早与文本漂移，
 # 而这种「印出来的校验值对不上自己吐出的字节」正是本站最不该犯的错。
@@ -482,12 +486,12 @@ def _notice_bar(lang: str = "zh") -> str:
     不是某一页的补充说明。"""
     if lang == "en":
         return ('<div class="notice"><div class="wrap">'
-                '<b>Protocol v2.2-r1 is published for comment — not yet in force.</b>'
-                f'<span>Effective date planned for {PLANNED_EFFECTIVE}, subject to four conditions. '
+                '<b>Protocol v2.2-r2 is published for comment — not yet in force.</b>'
+                f'<span>Effective date planned for {PLANNED_EFFECTIVE}, subject to three conditions. '
                 '<a href="/terms">Notice page (Chinese)</a></span></div></div>')
     return ('<div class="notice"><div class="wrap">'
-            '<b>协议 v2.2-r1 公示中，尚未生效。</b>'
-            f'<span>计划生效日 {PLANNED_EFFECTIVE}，以四项条件全部满足为前提。'
+            '<b>协议 v2.2-r2 公示中，尚未生效。</b>'
+            f'<span>计划生效日 {PLANNED_EFFECTIVE}，以三项条件全部满足为前提。'
             '<a href="/terms">公示页</a></span></div></div>')
 
 
@@ -1599,7 +1603,7 @@ def _topbar(lang: str = "zh") -> str:
     latest = NOTICES[0]
     title = "Privacy policy" if en else "隐私政策"
     agree = "User agreement" if en else "用户协议"
-    # 版本串只认一个源：legal.py 里三份的 `version`（v2.2-r1）。这里不再抄一份——
+    # 版本串只认一个源：legal.py 里三份的 `version`（v2.2-r2）。这里不再抄一份——
     # 抄一份的后果是「正文升了、顶栏没升」，而页面上两个字串并排给人看。
     ver = legal.DOCS[0]["version"].replace("-r", " r")
     ann_text = (f"{latest['title']} ({latest['date']}) — notice in Chinese" if en
@@ -2471,7 +2475,7 @@ NAV_TERMS = ('<div class="nav"><a href="/home">← 返回首页</a>'
 NAV_DOC = ('<div class="nav"><a href="/terms">← 协议公示</a>'
            '<span class="sep">/</span><a href="/home">返回首页</a></div>')
 
-# 四项生效条件。状态写死在页面里，是因为它们此刻就是事实判断，不该由模板
+# 三项生效条件 + 两道条件式功能闸。状态写死在页面里，是因为它们此刻就是事实判断，不该由模板
 # 从别处推断——推断错了，公示页会替项目说一句没兑现的话。
 CONDITIONS = [
     # 2026-11-25 更正：这一格自 11-12 起一直写「未满足」，而协议文首与 1.20.2 早在
@@ -2482,9 +2486,18 @@ CONDITIONS = [
      "2026-11-14 回填 N=12／M=60／K=3、准入 3 次，依据类型「假设」"),
     ("②", f"{DISCLOSURE_DAYS} 日公示期满（1.11.5）", "no", "进行中",
      f"自 {DISCLOSURE_START} 起算"),
-    ("③", "三项法律问题经执业律师书面答复（附录 B 第 2–4 项）", "no", "未取得",
-     "送审包已定稿，回件后按实际档位标注"),
-    ("④", "§2、§3 已按 r5 合并", "yes", "已满足", "2026-11-12 两份各自成册"),
+    # 2026-12-03（v2.2 r2）：原③「经律师书面答复」与 1.20.2 承接日一并移出生效条件，
+    # 改为下面的条件式功能闸；原④递补为③。页面因此从四行变三行。
+    ("③", "§2、§3 已按 r5 合并", "yes", "已满足", "2026-11-12 两份各自成册"),
+]
+
+# 功能闸：条件式，不构成本版本生效前提。一律写「若 X 则 Y」，不写「X 之前须 Y」——
+# 后者把假想动作写成既定日程，读者会以为项目正排队开放注册。这与只读站定位相反。
+CONDITION_GATES = [
+    ("涉成员权利的条款（1.7、1.16、1.17 等）",
+     "若开放注册，以取得执业律师对附录 B 第 2、3、4 项三项法律问题的书面答复为前提"),
+    ("承接类条款（1.14、附录 B 第 2–4 项）与 1.20.2「公共实体承接日」",
+     "若发生主体承接，以承接完成为前提"),
 ]
 
 
@@ -2503,23 +2516,29 @@ def render_terms() -> bytes:
         f'<td>{esc(note)}</td></tr>'
         for n, text, cls, label, note in CONDITIONS
     )
+    gates = "".join(
+        f'<tr><td>{esc(a)}</td><td>{esc(b)}</td></tr>'
+        for a, b in CONDITION_GATES
+    )
     body = f"""
 <div class="status">
-  <div class="row"><span class="k">版本串</span><span class="v">v2.2-r1（三份一致）</span></div>
+  <div class="row"><span class="k">版本串</span><span class="v">v2.2-r2（三份一致）</span></div>
   <div class="row"><span class="k">状态</span><span class="v hot">公示中，尚未生效</span></div>
-  <div class="row"><span class="k">当前形态</span><span class="v">只读站：不设注册、不开写入通道，涉成员的条款暂无适用对象</span></div>
+  <div class="row"><span class="k">当前形态</span><span class="v">只读站：不设注册、不开写入通道；涉成员权利与承接的条款为条件式条款，若开放注册或发生主体承接方启用</span></div>
   <div class="row"><span class="k">公示起算</span><span class="v">{DISCLOSURE_START}（重新起算；首次公示 2026-11-12）</span></div>
   <div class="row"><span class="k">公示期</span><span class="v">{DISCLOSURE_DAYS} 日，自起算日起连续计算，不因生效日顺延中断（1.20.3）</span></div>
-  <div class="row"><span class="k">计划生效日</span><span class="v">{PLANNED_EFFECTIVE}，以四项条件全部满足为前提</span></div>
+  <div class="row"><span class="k">计划生效日</span><span class="v">{PLANNED_EFFECTIVE}，以三项条件全部满足为前提</span></div>
 </div>
 
-<p class="plain" style="margin:.9rem 0 0">本组页面 2026-11-12 上线，公示自此起算；此后<b>三次重新起算</b>：
+<p class="plain" style="margin:.9rem 0 0">本组页面 2026-11-12 上线，公示自此起算；此后<b>四次重新起算</b>：
    2026-11-14 账本结构升级，隐私政策附录「本稿的可核查项」里那句列举随之更正
    （页顶摘要因此改变）；2026-11-17 产品号由 2.1 升为 2.2、三份同升
    <code>v2.2-r1</code>，同一天另有两处正文修订——1.18.2「资源型捐助」的场景补入实物／劳务／
    人力（与站点名录页对齐）、隐私 3.5.1 背书关系保留期 90 日定稿；2026-11-25 用户协议
    1.19.1–1.19.3、1.22.1 的许可表述按仓库实际更正（仓库自基线起一直是
-   Apache-2.0／CC0／CC-BY-SA／CC-BY，从未用过 AGPL），条款编号与结构未变。
+   Apache-2.0／CC0／CC-BY-SA／CC-BY，从未用过 AGPL），条款编号与结构未变；
+   2026-12-03 生效条件由四项改为三项、升版本串为 <code>v2.2-r2</code>（原③律师回函与
+   1.20.2 承接日改为条件式功能闸，不阻碍文本生效）。
    所以上面写的是 {DISCLOSURE_START} 而不是 11-12。</p>
 
 <h2>三份文本</h2>
@@ -2527,12 +2546,20 @@ def render_terms() -> bytes:
    原文——页面上印的 sha256 由同一份字节现算，可以自己核对一遍。</p>
 <div class="docs">{docs}</div>
 
-<h2>四项生效条件</h2>
+<h2>三项生效条件</h2>
 <p class="plain">任一条未满足，本版本即为公示稿而非生效文本；生效日顺延至全部满足之日，另行公告。
    顺延不改变公示的性质，公示期照常计算。</p>
 <table class="conds">
   <thead><tr><th>#</th><th>条件</th><th>当前</th><th>说明</th></tr></thead>
   <tbody>{conds}</tbody>
+</table>
+
+<h2>功能闸（条件式）</h2>
+<p class="plain">下列两项<b>不构成本版本生效的前提</b>：只在相应条件成立时启用，条件不成立即不启用。
+   本项目当前不设注册、不开写入通道，两道闸均未启动。</p>
+<table class="conds">
+  <thead><tr><th>范围</th><th>启用条件</th></tr></thead>
+  <tbody>{gates}</tbody>
 </table>
 
 <h2>这份公示是什么，不是什么</h2>
@@ -2557,7 +2584,8 @@ def render_terms() -> bytes:
 <p class="plain">变更记录：v2.1-r5　2026-11-12　首次公示（三份同版本串）；
    2026-11-14　两处修订同日发布，公示期均自该日重新起算：① 账本结构升级，隐私政策附录补一处事实性更正；② v2.1-r6 数值回填（N／M／K＝12／60／3、准入 3 次、责任上限与管辖法院填暂定值、注销后保留 30 天、泄露通知 72 小时），条款结构与编号未变；
    2026-11-17　产品号由 2.1 升为 2.2、三份同升 <b>v2.2-r1</b>（修订号自 2.2 重计），公示期自该日重新起算；同日修订两处正文：① 1.18.2 资源型捐助的场景补入实物、劳务、服务、人力（此前条款只列算力／云资源／域名／CDN／签名证书，站点名录页却已写「只接受资源型支持：实物、劳务、服务」，两边必须同一件事）；② 隐私 3.5.1 背书关系解除后的保留期由「90 日（暂定值，待律师确认）」定稿为 90 日。版本串与起算日均未变，条款编号与结构未变；
-   2026-11-25　<b>许可表述更正</b>：用户协议 1.19.1–1.19.3、1.22.1 改为与仓库实际一致——代码 Apache-2.0、<code>repo/spec/</code> CC0-1.0、文档 CC-BY-SA-4.0、数据 CC-BY-4.0（与 <code>repo/NOTICE</code> 分层一一对应；仓库自基线 <code>84cf110</code> 起从未使用 AGPL，<code>git log</code> 可核），1.19.1 的理由段一并重写（删去 copyleft 论证，「不可圈地」改由 1.19.3 与 1.19.7 承接）。条款编号与结构未变，公示期自该日<b>第四次</b>重新起算，计划生效日顺延为 2026-12-26。</p>
+   2026-11-25　<b>许可表述更正</b>：用户协议 1.19.1–1.19.3、1.22.1 改为与仓库实际一致——代码 Apache-2.0、<code>repo/spec/</code> CC0-1.0、文档 CC-BY-SA-4.0、数据 CC-BY-4.0（与 <code>repo/NOTICE</code> 分层一一对应；仓库自基线 <code>84cf110</code> 起从未使用 AGPL，<code>git log</code> 可核），1.19.1 的理由段一并重写（删去 copyleft 论证，「不可圈地」改由 1.19.3 与 1.19.7 承接）。条款编号与结构未变，公示期自该日<b>第四次</b>重新起算，计划生效日顺延为 2026-12-26；
+   2026-12-03　<b>条件解冻（v2.2 r2）</b>：生效条件由四项改为三项——原③「附录 B 第 2、3、4 项经律师书面答复」删去，原④递补为③；该项与 1.20.2「公共实体承接日」一并改为<b>条件式功能闸</b>，涉成员条款若开放注册方启用、承接类条款若发生承接方启用，均不阻碍文本生效。因承诺集变更升版本串，公示期自该日<b>第五次</b>重新起算，计划生效日顺延为 2027-01-03。</p>
 <p class="plain" style="margin:.6rem 0 0;font-size:.82rem">历次变更公告：
    <a href="/download/notice-20261125b.md">协议许可表述更正（2026-11-25）</a>　·　
    <a href="/download/notice-20261114b.md">v2.1 r6 数值回填（2026-11-14）</a>　·　
@@ -2565,8 +2593,8 @@ def render_terms() -> bytes:
 """
     return _page(
         "协议公示 · 众汲之井",
-        "众汲之井三件套（用户协议、隐私政策、免责声明）v2.2-r1 公示页："
-        "全文、四项生效条件与当前状态，附可自行核对的文本指纹。",
+        "众汲之井三件套（用户协议、隐私政策、免责声明）v2.2-r2 公示页："
+        "全文、三项生效条件、两道条件式功能闸与当前状态，附可自行核对的文本指纹。",
         _hero("协议公示",
               "三份文本、一个版本串，公示中——尚未生效。",
               nav=NAV_TERMS),
