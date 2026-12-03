@@ -123,7 +123,7 @@ if [ -d "$APP_DIR" ] && command -v docker >/dev/null 2>&1; then
     # 采集脚本。放进这张表是为了「仓库里改了什么、机器上跑的就是什么」——把它留在
     # 仓库里而不同步，cron 跑的就是上一次手抄的副本，指标会静默停在旧口径上。
     for f in app.py ledger_hash.py ledger_store.py legal.py Dockerfile \
-             ingest.py signing.py Dockerfile.ingest agent.md audit.md \
+             ingest.py signing.py Dockerfile.ingest agent.md audit.md resources.md \
              collect_metrics.py; do
         if head_file "repo/deploy/app/$f" > "$APP_DIR/$f.new" 2>/dev/null && [ -s "$APP_DIR/$f.new" ]; then
             if cmp -s "$APP_DIR/$f.new" "$APP_DIR/$f"; then

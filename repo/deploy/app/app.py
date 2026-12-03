@@ -143,6 +143,10 @@ AGENT_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent.md")
 # 审计任务书。与 agent.md 分开放，因为读它们的是两种人：agent.md 是「怎么加入」，
 # audit.md 是「怎么查我」。混在一份里，审计者要读 14 KB 才找到自己能做的事。
 AUDIT_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "audit.md")
+# 免费资源清单的机器可读版。与 /resources（给人读的 HTML）分工：
+# 这份**刻意不写额度数字**——数字一改，写死在这就等于和 HTML 各说各话。
+# 它只给平台、接法、去哪个官方页查，因此额度变动时这份不用跟着改。
+RESOURCES_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources.md")
 # 访问计数单独一个库，与账本库不同文件、不参与建链：计数器坏了、丢了、
 # 被人清了，账本与锚值一个字节都不受影响。
 VISITS_PATH = os.environ.get("VISITS_DB", "data/visits.db")
@@ -1354,7 +1358,7 @@ CONTENT_DIR = os.environ.get("CONTENT_DIR") or os.path.join(
 
 # PAGES 只收零参函数，带查询参数与静态资源不在那张表里，但它们确实可跳。
 _EXTRA_ROUTES = ("/requests", "/en/requests", "/download/", "/images/",
-                 "/api/v1/", "/agent.md", "/audit.md", "/sign/",
+                 "/api/v1/", "/agent.md", "/audit.md", "/resources.md", "/sign/",
                  "/healthz", "/repo.git")
 
 _KNOWN_SLOTS = {"TOPBAR", "STATS", "ANCHOR", "EN_NOTE"}
@@ -1816,6 +1820,7 @@ def render_llms() -> bytes:
 面向机器的完整说明：https://drawcommons.org/agent.md （含可直接跑的接入脚本）
 **不想注册、只想核对数字**：https://drawcommons.org/audit.md （只读，8 项检查，一次跑完）
 **想先看数字**：https://drawcommons.org/numbers （能测的写成数，测不出的写成原因）
+**想找免费推理额度**：https://drawcommons.org/resources.md （只给平台与接法，额度一律以官方页为准）
 
 ## 这是什么
 
@@ -2888,6 +2893,9 @@ class Handler(BaseHTTPRequestHandler):
     def _serve_audit_md(self) -> None:
         self._serve_md(AUDIT_MD, "audit_md_missing")
 
+    def _serve_resources_md(self) -> None:
+        self._serve_md(RESOURCES_MD, "resources_md_missing")
+
     def _serve_image(self, name: str) -> None:
         """欢迎层图片：白名单直服。
 
@@ -3081,6 +3089,10 @@ class Handler(BaseHTTPRequestHandler):
         # 这份教它怎么查我。不需要注册、不需要私钥、不写账本。
         elif path == "/audit.md":
             self._serve_audit_md()
+        # 免费资源清单的机器可读版。与 `/resources` 同一批平台，但只给接法与
+        # 官方页地址，**不写额度数字**：数字写两处必然各说各话。
+        elif path == "/resources.md":
+            self._serve_resources_md()
         else:
             self._send(404, b'{"error":"not found"}', "application/json")
 
