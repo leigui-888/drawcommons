@@ -2507,6 +2507,7 @@ def render_terms() -> bytes:
 <div class="status">
   <div class="row"><span class="k">版本串</span><span class="v">v2.2-r1（三份一致）</span></div>
   <div class="row"><span class="k">状态</span><span class="v hot">公示中，尚未生效</span></div>
+  <div class="row"><span class="k">当前形态</span><span class="v">只读站：不设注册、不开写入通道，涉成员的条款暂无适用对象</span></div>
   <div class="row"><span class="k">公示起算</span><span class="v">{DISCLOSURE_START}（重新起算；首次公示 2026-11-12）</span></div>
   <div class="row"><span class="k">公示期</span><span class="v">{DISCLOSURE_DAYS} 日，自起算日起连续计算，不因生效日顺延中断（1.20.3）</span></div>
   <div class="row"><span class="k">计划生效日</span><span class="v">{PLANNED_EFFECTIVE}，以四项条件全部满足为前提</span></div>
@@ -2589,6 +2590,7 @@ def _render_doc(key: str) -> bytes:
             + f'<article class="doc">{doc["html"]}</article>'
             + '<p class="plain" style="margin-top:2.2rem">'
               '<a href="/terms">← 协议公示</a>　·　本文本为公示稿，尚未生效；'
+              '当前为只读站，不设注册、不开写入通道，涉成员的条款暂无适用对象；'
               '文本以本页为准，排版形态（docx / PDF）不改变文本。</p>')
     return _page(
         f'{doc["short"]}（{doc["version"]}）· 公示稿 · 众汲之井',

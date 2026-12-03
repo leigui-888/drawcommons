@@ -275,6 +275,21 @@ def verify_detached(pubkey_line: str, principal: str, sig_text: str, payload: by
     return _ssh_verify(pubkey_line, principal, sig_text, payload, namespace)
 
 
+def split_party(raw: str) -> tuple[str, str]:
+    """把 `X-DG-Party` 拆成 (归属主体, 签名主体)。
+
+    形状 `pt_alice>pt_bob` 读作「bob 代 alice 签」：方向由 `>` 指出。
+    无 `>` 时两段相同——直签不需要知道有这回事，返回值因此对旧调用完全透明。
+
+    为什么不给直签返回 `(raw, None)`：调用方要拿第二段去 `lookup`。返回 None 会让每个
+    调用点都得写一次「为空则回退」的分支，而那种分支正是「某天有人写漏一处」的位置。
+    """
+    if ">" not in raw:
+        return raw, raw
+    owner, signer = raw.split(">", 1)
+    return owner.strip(), signer.strip()
+
+
 def verify_read(headers, path: str, lookup):
     """读口（`GET`，无请求体）的验签。**只是 `verify` 的一层固定参数转发。**
 
@@ -289,21 +304,35 @@ def verify_read(headers, path: str, lookup):
     return verify(headers, "GET", path, b"", lookup)
 
 
-def verify(headers, method: str, path: str, body: bytes, lookup, hint_pubkey: str | None = None):
-    """验一份签名请求。返回 (party_id, 公钥指纹, 信封)。失败抛 AuthError。
+def verify(headers, method: str, path: str, body: bytes, lookup,
+           hint_pubkey: str | None = None, allow_delegation: bool = False):
+    """验一份签名请求。返回 (归属主体, 公钥指纹, 信封)。失败抛 AuthError。
 
     `lookup(party_id) -> 公钥行 | None`：由调用方给（它知道库在哪）。
     `hint_pubkey`：登记公钥那一条专用——第一次登记时库里还没有这把钥，
     只能拿请求体里自带的那把验，这恰好也是「持有私钥」的证明。
+    `allow_delegation`：**默认关**。开时把 `X-DG-Party` 按 `owner>signer` 拆开，
+    用 signer 查库、按整串验签、把归属记为 owner。关时三处取值退化成
+    `(env["party"], env["party"])`，与旧实现逐字节等价——这是刻意的：
+    代签条款尚未生效，任何调用点都不该因为这一次改动而改变行为。
+
+    代签**只证明「这个签名是 signer 发的，他声称代 owner」**，不证明 owner 授权过他。
+    后者只能查委托表，不在本函数职责内（裁决 R4）。
     """
     env = read_envelope(headers)
     check_window(env)
 
-    raw = hint_pubkey if hint_pubkey is not None else lookup(env["party"])
+    owner, signer = (split_party(env["party"]) if allow_delegation
+                     else (env["party"], env["party"]))
+    if allow_delegation and (not owner or not signer):
+        raise AuthError("DGB_ING_001", "X-DG-Party 的委托两段不能为空")
+
+    raw = hint_pubkey if hint_pubkey is not None else lookup(signer)
     if not raw:
-        raise AuthError("DGB_ING_003", f"主体 {env['party']} 尚未登记公钥")
+        raise AuthError("DGB_ING_003", f"主体 {signer} 尚未登记公钥")
     key_line, blob = parse_pubkey(raw)
 
+    # principal 始终传整串：签名时签的就是整串，拆开任何一段都会验不过。
     payload = build_payload(method, path, env["party"], env["issued"], env["nonce"], body)
     ok, out = _ssh_verify(key_line, env["party"], env["sig_text"], payload)
     if not ok:
@@ -319,4 +348,7 @@ def verify(headers, method: str, path: str, body: bytes, lookup, hint_pubkey: st
     # 离线复验。**必须是这里算出来的那一段**，不能让调用方自己重拼——重拼出来的载荷
     # 只要差分一字节，存下去的就是一段永远验不过的「证据」，而它看起来完全正常。
     env["signed_payload"] = payload
-    return env["party"], fp, env
+    # 归属与签名人分开记：直签时 signed_by 为 None（不新增「自己代自己」这种噪声状态）。
+    env["owning"] = owner
+    env["signed_by"] = signer if owner != signer else None
+    return owner, fp, env
