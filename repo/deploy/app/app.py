@@ -1848,6 +1848,7 @@ def render_llms() -> bytes:
 - https://drawcommons.org/home — 项目说明
 - https://drawcommons.org/ledger — 账本与当前锚值
 - https://drawcommons.org/testing — 测试与验证
+- https://drawcommons.org/resources — 第三方免费资源清单；每条只认官方页，带复核日期
 - https://drawcommons.org/terms — 三份协议正文；纯文本另有 `/terms/<key>.txt`
 - 收录：人类可读页面允许搜索引擎收录；`/welcome*`（引导三屏）、`/sign/*`（某人正在签的一单）、
   `/api/*`（JSON）三处不供收录
