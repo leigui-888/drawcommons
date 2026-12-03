@@ -2535,7 +2535,7 @@ def render_terms() -> bytes:
 <div class="status">
   <div class="row"><span class="k">版本串</span><span class="v">v2.2-r2（三份一致）</span></div>
   <div class="row"><span class="k">状态</span><span class="v hot">公示中，尚未生效</span></div>
-  <div class="row"><span class="k">当前形态</span><span class="v">只读站：不设注册、不开写入通道；涉成员权利与承接的条款为条件式条款，若开放注册或发生主体承接方启用</span></div>
+  <div class="row"><span class="k">当前形态</span><span class="v">只读站：不设注册、不开写入通道；涉成员权利与承接的条款为条件式条款，若开放注册或发生主体承接，方启用</span></div>
   <div class="row"><span class="k">公示起算</span><span class="v">{DISCLOSURE_START}（重新起算；首次公示 2026-11-12）</span></div>
   <div class="row"><span class="k">公示期</span><span class="v">{DISCLOSURE_DAYS} 日，自起算日起连续计算，不因生效日顺延中断（1.20.3）</span></div>
   <div class="row"><span class="k">计划生效日</span><span class="v">{PLANNED_EFFECTIVE}，以三项条件全部满足为前提</span></div>
@@ -2596,8 +2596,9 @@ def render_terms() -> bytes:
    2026-11-14　两处修订同日发布，公示期均自该日重新起算：① 账本结构升级，隐私政策附录补一处事实性更正；② v2.1-r6 数值回填（N／M／K＝12／60／3、准入 3 次、责任上限与管辖法院填暂定值、注销后保留 30 天、泄露通知 72 小时），条款结构与编号未变；
    2026-11-17　产品号由 2.1 升为 2.2、三份同升 <b>v2.2-r1</b>（修订号自 2.2 重计），公示期自该日重新起算；同日修订两处正文：① 1.18.2 资源型捐助的场景补入实物、劳务、服务、人力（此前条款只列算力／云资源／域名／CDN／签名证书，站点名录页却已写「只接受资源型支持：实物、劳务、服务」，两边必须同一件事）；② 隐私 3.5.1 背书关系解除后的保留期由「90 日（暂定值，待律师确认）」定稿为 90 日。版本串与起算日均未变，条款编号与结构未变；
    2026-11-25　<b>许可表述更正</b>：用户协议 1.19.1–1.19.3、1.22.1 改为与仓库实际一致——代码 Apache-2.0、<code>repo/spec/</code> CC0-1.0、文档 CC-BY-SA-4.0、数据 CC-BY-4.0（与 <code>repo/NOTICE</code> 分层一一对应；仓库自基线 <code>84cf110</code> 起从未使用 AGPL，<code>git log</code> 可核），1.19.1 的理由段一并重写（删去 copyleft 论证，「不可圈地」改由 1.19.3 与 1.19.7 承接）。条款编号与结构未变，公示期自该日<b>第四次</b>重新起算，计划生效日顺延为 2026-12-26；
-   2026-12-03　<b>条件解冻（v2.2 r2）</b>：生效条件由四项改为三项——原③「附录 B 第 2、3、4 项经律师书面答复」删去，原④递补为③；该项与 1.20.2「公共实体承接日」一并改为<b>条件式功能闸</b>，涉成员条款若开放注册方启用、承接类条款若发生承接方启用，均不阻碍文本生效。因承诺集变更升版本串，公示期自该日<b>第五次</b>重新起算，计划生效日顺延为 2027-01-03。</p>
+   2026-12-03　<b>条件解冻（v2.2 r2）</b>：生效条件由四项改为三项——原③「附录 B 第 2、3、4 项经律师书面答复」删去，原④递补为③；该项与 1.20.2「公共实体承接日」一并改为<b>条件式功能闸</b>，涉成员条款若开放注册、承接类条款若发生承接，方启用，均不阻碍文本生效。因承诺集变更升版本串，公示期自该日<b>第五次</b>重新起算，计划生效日顺延为 2027-01-03。</p>
 <p class="plain" style="margin:.6rem 0 0;font-size:.82rem">历次变更公告：
+   <a href="/download/notice-20261203.md">生效条件解冻（2026-12-03）</a>　·　
    <a href="/download/notice-20261125b.md">协议许可表述更正（2026-11-25）</a>　·　
    <a href="/download/notice-20261114b.md">v2.1 r6 数值回填（2026-11-14）</a>　·　
    <a href="/download/notice-20261114.md">2026-11-14 账本结构升级</a></p>
@@ -2629,7 +2630,7 @@ def _render_doc(key: str) -> bytes:
             + f'<article class="doc">{doc["html"]}</article>'
             + '<p class="plain" style="margin-top:2.2rem">'
               '<a href="/terms">← 协议公示</a>　·　本文本为公示稿，尚未生效；'
-              '当前为只读站，不设注册、不开写入通道，涉成员的条款暂无适用对象；'
+              '当前为只读站，不设注册、不开写入通道；涉成员与承接的条款为条件式条款，当前均未启动；'
               '文本以本页为准，排版形态（docx / PDF）不改变文本。</p>')
     return _page(
         f'{doc["short"]}（{doc["version"]}）· 公示稿 · 众汲之井',
