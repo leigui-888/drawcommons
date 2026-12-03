@@ -39,6 +39,13 @@
   .pill-ok { display: inline-block; padding: 1px 8px; font-size: 12px; color: var(--brand); background: var(--brand-soft); border: 1px solid var(--brand-line); border-radius: 999px; }
   .pill-wait { display: inline-block; padding: 1px 8px; font-size: 12px; color: #F0C070; background: rgba(233,162,59,.14); border: 1px solid rgba(233,162,59,.30); border-radius: 999px; }
   .note { font-size: 12px; color: var(--faint); margin: 8px 0 0; }
+  .howto pre.code { background: var(--surface2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px 14px; overflow-x: auto; font-size: 12px; line-height: 1.55; margin: 10px 0 0; }
+  .howto pre.code code { background: none; border: 0; padding: 0; color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .tbl { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+  .tbl th, .tbl td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+  .tbl th { color: var(--muted); font-weight: 500; }
+  .tbl td { color: var(--sub); }
+  .tbl td code { background: var(--surface2); color: var(--blue-a); font-size: 11px; word-break: break-all; }
   h2 { font-size: 15px; font-weight: 500; color: var(--sub); margin: 24px 0 10px; }
 
   * { box-sizing: border-box; }
@@ -278,6 +285,33 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     <b>这份清单是什么</b>
     <p>第三方公开发布的免费资源，由本站聚合展示，不发放额度、不代持账号或密钥。每条给出官方条款链接、复核日期与当前状态。</p>
     <p>免费档变化快。同一家可能有多个互相矛盾的说法，所以这里只认官方页面，数字随时可能对不上，用之前以官方页面为准。</p>
+  </div>
+
+  <h2>怎么用</h2>
+  <div class="card howto">
+    <p>这些资源大多是 OpenAI 兼容的推理接口。注册拿到 key 之后，改三个参数就能调通：<b>base_url</b> 换成平台的地址，<b>api_key</b> 换成自己的密钥，<b>model</b> 换成该平台的模型名。</p>
+    <pre class="code"><code>from openai import OpenAI
+
+client = OpenAI(
+    api_key="你的 key",
+    base_url="https://api.groq.com/openai/v1",   # 换成对应平台的地址
+)
+r = client.chat.completions.create(
+    model="gpt-oss-120b",                        # 换成该平台的模型名
+    messages=[{"role": "user", "content": "你好"}],
+)
+print(r.choices[0].message.content)</code></pre>
+    <p class="note">同一段代码，换平台只改 base_url 和 model 两处，不用换 SDK。</p>
+    <table class="tbl">
+      <thead><tr><th>平台</th><th>base_url</th></tr></thead>
+      <tbody>
+        <tr><td>Groq</td><td><code>https://api.groq.com/openai/v1</code></td></tr>
+        <tr><td>智谱</td><td><code>https://open.bigmodel.cn/api/paas/v4</code></td></tr>
+        <tr><td>OpenRouter</td><td><code>https://openrouter.ai/api/v1</code></td></tr>
+        <tr><td>火山方舟</td><td><code>https://ark.cn-beijing.volces.com/api/v3</code></td></tr>
+      </tbody>
+    </table>
+    <p class="note">Cohere 与 Cloudflare 走各自的 SDK，不是同一套 base_url。Cohere 的 Embed、Rerank 用来做搜索与检索，Cloudflare 的 Workers AI 跑在边缘。接入细节以各家官方文档为准。</p>
   </div>
 
   <h2>已核实 · 6 条</h2>
