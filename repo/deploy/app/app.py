@@ -1372,6 +1372,11 @@ _EXTRA_ROUTES = ("/requests", "/en/requests", "/download/", "/images/",
 _KNOWN_SLOTS = {"TOPBAR", "STATS", "ANCHOR", "EN_NOTE"}
 _SLOT_RE = re.compile(r"__([A-Z][A-Z0-9_]*)__")
 _HREF_RE = re.compile(r'href="([^"]+)"')
+# 这两个值会被拼进 `/evidence` 里的 `how_to_verify`——一段给人原样粘进终端的 curl 命令。
+# `rid` 来自 URL 路径、`Host` 来自请求头，两者都是调用方可控的；只判前缀与长度挡不住
+# 单引号与 `$( )`。2026-12-03 收紧为白名单。
+_REQUEST_ID_RE = re.compile(r"^rq_[A-Za-z0-9_-]{1,60}$")
+_HOST_RE = re.compile(r"^[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$")
 _content_cache: dict = {}
 
 
@@ -1545,6 +1550,17 @@ def _anchor_card(lang: str = "zh") -> str:
 # 会出现「顶栏说 A、公告页说 B」。现在两边都已补齐；**以后发公告，两处都要加**：
 # 这里（feeds _topbar）与 site/notices.html（用户实际看到的那一页）。
 NOTICES = [
+    {
+        "date": "2026-12-03",
+        "tag": "协议",
+        "title": "条款表述更正：1.25 里三处「文本有、实现无」改对了，版本串不变",
+        "desc": "① 1.25.5「向被委托人投递一条可查的通知」改为「登记即刻公开可查」——平台没有消息通道，"
+                "原句从生效第一天起就是空的；② 1.25.5 退出后「名字不再出现在任何公开读口」与 1.25.7"
+                "「登记状态公开可查、是核验当时有没有效的唯一依据」冲突，改为「委托立即失效、记录保留、"
+                "读口按状态区分」；③ 1.25.2 补一句「放在请求头可以，前提是该值参与签名覆盖」，与实现一致。"
+                "属更正不属变更，版本串仍为 v2.2-r3，公示起算日仍 12-03；代码一处未改，锚值未动。",
+        "href": "/download/notice-20261203c.md",
+    },
     {
         "date": "2026-12-03",
         "tag": "协议",
@@ -2772,7 +2788,11 @@ class Handler(BaseHTTPRequestHandler):
         headers = getattr(self, "headers", None)
         xff = headers.get("X-Forwarded-For", "") if headers else ""
         if xff:
-            return xff.split(",")[0].strip()
+            # 取**最后一段**，不是第一段。Caddy 现在用 `header_up X-Forwarded-For {remote_host}`
+            # 覆盖，两种取法当下同值；但若哪天改成追加式，首段就是客户端自己写进去的，
+            # 可以随意伪造。这个值只进 docker logs（统计走 /api/visits 另一条路），
+            # 取哪段都不影响计数——正因如此，改它不会有任何"测试通过"的证据，只能靠读代码。
+            return xff.split(",")[-1].strip()
         return self.client_address[0]
 
     def _send(self, code: int, body: bytes, ctype: str,
@@ -2819,7 +2839,7 @@ class Handler(BaseHTTPRequestHandler):
         """
         tail = path[len("/api/v1/requests/"):]
         rid, _, leaf = tail.partition("/")
-        if leaf != "evidence" or not rid.startswith("rq_") or len(rid) > 64:
+        if leaf != "evidence" or not _REQUEST_ID_RE.match(rid):
             self._json(404, {"ok": False, "endpoint": "request_evidence",
                              "error": "not_found",
                              "detail": "只有 /api/v1/requests/<request_id>/evidence"})
@@ -2863,7 +2883,10 @@ class Handler(BaseHTTPRequestHandler):
         # 命令里给出真实主机名，读者才能直接复制粘贴。协议取反代给的那一个：
         # 线上由 Caddy 终结 TLS、会带 `X-Forwarded-Proto: https`；直接连本进程
         # （没有反代）时退回 https——那只是把话写完整，不是断言此刻就是 TLS。
-        host = (self.headers.get("Host") or "").strip() or "drawcommons.org"
+        host = (self.headers.get("Host") or "").strip()
+        if not _HOST_RE.match(host):
+            # Host 是调用方写的，而下面这段命令是要给人照抄的。异常值不报错，只退回默认。
+            host = "drawcommons.org"
         scheme = (self.headers.get("X-Forwarded-Proto") or "https").split(",")[0].strip()
         base = f"{scheme}://{host}"
         how = [

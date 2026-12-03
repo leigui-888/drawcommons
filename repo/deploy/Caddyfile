@@ -44,7 +44,6 @@ drawcommons.org, www.drawcommons.org {
 	# **不会报错**——屏幕上看像「筛选生效了」，实际回到了全量，比 404 更像谎话。
 	# app 里原本那条 301 特意拼过查询串，换到 Caddy 不能把它丢掉。
 	redir /requests /tasks{?query} 301
-	redir /testing /feedback{?query} 301
 	redir /join /feedback{?query} 301
 	redir /needs /tasks{?query} 301
 
@@ -170,6 +169,20 @@ drawcommons.org, www.drawcommons.org {
 
 	# 需求单详情 /r/<id>：动态路径，静态目录里没有对应文件。漏了这条就是 404。
 	handle /r/* {
+		reverse_proxy app:8000 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_down -Server
+		}
+	}
+
+	# /testing「测试与验证」与 /en/testing：2026-12-03 恢复 app 渲染。
+	# 这两个页面此前被 `redir /testing /feedback` 挡着（中文 301、英文落到静态兜底 404，
+	# 两侧还不一致），而页面内容与 72 项判据一直在维护——12-03 当天还改过文案。
+	# **挡着一个仍在维护的页面才是问题**，不是页面该删。site/ 下没有这两个静态件，
+	# 所以必须走 app；漏了这条就是 Caddy 自己答 404。
+	@testing path /testing /en/testing
+	handle @testing {
 		reverse_proxy app:8000 {
 			header_up X-Forwarded-For {remote_host}
 			header_up X-Forwarded-Proto {scheme}

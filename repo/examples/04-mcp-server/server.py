@@ -113,6 +113,10 @@ PARTY_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 ISSUED_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 NONCE_RE = re.compile(r"^[A-Za-z0-9_-]{22,64}$")
 ENTRY_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+# query 会原样嵌进一段 bash 的双引号串（`_script` 里拼进 curl 的 URL）。
+# 双引号挡不住 `$(...)`、反引号、`${}`——它们照样被 shell 执行。所以这里用**白名单**，
+# 不用「禁空白与引号」的黑名单：query 的合法形状只有 `id=rq_xxx` 这一类。
+QUERY_RE = re.compile(r"^[A-Za-z0-9_=.~%/:&-]+$")
 
 BASE = DEFAULT_BASE               # main() 里定死；tool 无法改它
 
@@ -502,16 +506,19 @@ def _envelope(method: str, path: str, party: str, issued: str, nonce: str,
 
 
 def _self_check(payload: str, method: str, path: str, party: str,
-                body_sha: str) -> None:
+                issued: str, nonce: str, body_sha: str) -> None:
     """拼完再读一遍自己拼的东西。**只对照自己刚生成的值，不查任何远端。**
 
     这不是"校验请求"——那是服务端的事（`?dry_run=1`）。这只是防本工具自己写错：
     五行里错一行，用户会拿到一份能被签、但一定被拒的载荷，而报错长得像"签名不对"。
     """
     rows = payload.split("\n")               # 末尾换行 → 最后一段是空串
+    # 六行内容逐行核对，不只核头尾。2026-12-03 补 rows[4]（issued）与 rows[5]（nonce）：
+    # 此前只核 0/1/2/3/6，中间两行拼错也照样放行——而那两行正是服务端时间窗与防重放的判据。
     good = (len(rows) == 8 and rows[7] == ""
             and rows[0] == PAYLOAD_TAG and rows[1] == method
-            and rows[2] == path and rows[3] == party and rows[6] == body_sha)
+            and rows[2] == path and rows[3] == party
+            and rows[4] == issued and rows[5] == nonce and rows[6] == body_sha)
     if not good:
         raise RpcError(-32603, "内部自检失败：拼出来的载荷与自己声明的不一致"
                                "（这是本工具的缺陷，请报告，不要照它去签）")
@@ -528,6 +535,11 @@ def _script(method: str, path: str, party: str, issued: str, nonce: str,
     - `SIG=$(base64 -w0 … || base64 …)`：GNU 与 BSD/macOS 的 base64 参数不同，
       两个都试一次，比写"请自行替换"有用。
     """
+    # 兜底再判一次。调用点已有白名单校验；这里重复是为了让「将来新增调用点忘了校验」
+    # 的后果止于一条报错，而不是一段会被 shell 执行的命令。
+    if query and not QUERY_RE.match(query):
+        raise RpcError(-32603, "内部自检失败：query 未通过白名单"
+                               "（这是本工具的缺陷，请报告，不要照它去跑）")
     url = BASE.rstrip("/") + path + (("?" + query) if query else "")
     lines = [
         "set -eu",
@@ -598,8 +610,10 @@ def tool_entry_draft(args: dict) -> dict:
         raise RpcError(-32602, "body 必须是对象（contact 时省略）")
 
     query = args.get("query") or ""
-    if not isinstance(query, str) or any(ch in query for ch in "\n\r \t\"'<>"):
-        raise RpcError(-32602, "query 只放查询串本身（如 id=rq_xxx），不带 ? 与空白")
+    # 白名单，理由见 QUERY_RE 定义处：这个值会进 bash 双引号串，黑名单挡不住命令替换。
+    if not isinstance(query, str) or (query and not QUERY_RE.match(query)):
+        raise RpcError(-32602, "query 只放查询串本身（如 id=rq_xxx），"
+                               "字符限于字母、数字与 _ = . ~ % / : & -")
     if ep == "contact" and not query:
         # 不校验 id 存不存在（那是探测），但没查询串这条请求一定没有意义，直接说。
         raise RpcError(-32602, "contact 需要 query，如 \"id=rq_xxx\"；本工具不替你判断它存不存在")
@@ -684,7 +698,7 @@ def tool_entry_draft(args: dict) -> dict:
     body_sha = (hashlib.sha256(body_text.encode("utf-8")).hexdigest()
                 if body_text else EMPTY_SHA256)
     payload = _envelope(method, path, party, issued, nonce, body_sha)
-    _self_check(payload, method, path, party, body_sha)
+    _self_check(payload, method, path, party, issued, nonce, body_sha)
 
     send_block = _script(method, path, party, issued, nonce, payload, body_text,
                          INGEST_NAMESPACE, query, "")
