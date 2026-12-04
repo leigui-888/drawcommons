@@ -32,6 +32,8 @@ drawcommons.org {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "frame-ancestors 'none'"
+		X-Frame-Options "DENY"
 		# 2026-11-26 撤掉全站 noindex。11-17 加它的理由是「测试期、站点里还是结构样例」，
 		# 现在协议已公示、账本有真实闭环、MCP 已发布，公开投放要求搜索结果能收到站点——
 		# 保留它就等于「投放只是发链接」，而且没有第二次机会。
