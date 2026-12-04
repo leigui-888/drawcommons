@@ -685,6 +685,20 @@ class Writer:
     def __init__(self, db_path: str):
         self.db_path = db_path
 
+    @staticmethod
+    def _abort(con) -> None:
+        """回滚并关连接，供异常路径共用。两条都不许再抛：
+
+        ROLLBACK 自身可能炸（事务已被 SQLite 自动回滚时报 no transaction is
+        active），让它顶掉原始异常，调用方就看不到第一现场——审查发现
+        （2026-12-04）。close 无论如何都要走到：连接泄漏靠 GC 兜底不是设计。
+        """
+        try:
+            con.execute("ROLLBACK")
+        except sqlite3.Error:
+            pass
+        con.close()
+
     @contextmanager
     def tx(self, commit: bool = True):
         """一次请求一个事务。`commit=False` 是演练：跑完全部校验与写入，然后回滚。
@@ -705,15 +719,17 @@ class Writer:
         except sqlite3.IntegrityError as exc:
             # 库自己的拒绝在**这一层**翻成确定的错误码。放到接口层翻会让每条 SQL
             # 都得记着包一层 try；漏一处就是「触发器拦住了，但对外报的是兜底码」。
-            con.execute("ROLLBACK")
-            con.close()
+            self._abort(con)
             raise WriteError.from_sqlite(exc) from None
         except BaseException:
-            con.execute("ROLLBACK")
-            con.close()
+            self._abort(con)
             raise
-        con.execute("COMMIT" if commit else "ROLLBACK")
-        con.close()
+        try:
+            con.execute("COMMIT" if commit else "ROLLBACK")
+        finally:
+            # COMMIT 抛错（如瞬时的锁竞争）也不能漏关连接。事务残留由 close
+            # 时 SQLite 自动的回滚收尾——落库的字节不会半截留下。
+            con.close()
 
     # ── 主体公钥 ────────────────────────────────────────────────────────────
     def register_party(self, con, party_id: str, pubkey: str, display_mode: str = "pseudonymous") -> dict:

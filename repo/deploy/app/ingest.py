@@ -236,7 +236,13 @@ class RateLimiter:
                 raise TooFast(int(60 - (now - q[0])) + 1)
             q.append(now)
             if len(self.hits) > 4096:          # 防内存随主体数无限增长
-                for k in [k for k, v in self.hits.items() if not v][:1024]:
+                # 只删空 deque 挡不住「来过一次就消失」的键：它们的 deque 永远
+                # 非空、永远不会被同一键再次触发 popleft，清理条实际删不掉它们
+                # （审查发现 2026-12-04）。改成连最左时间戳已出窗口的一起删——
+                # 与上面 while 的窗口语义一致，刚被限流的键不受影响（q[0] 必在窗口内）。
+                stale = [k for k, v in self.hits.items()
+                         if not v or now - v[0] > 60][:1024]
+                for k in stale:
                     self.hits.pop(k, None)
 
 
