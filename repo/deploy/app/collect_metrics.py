@@ -27,7 +27,8 @@
    - `crawler`：UA 命中常见爬虫。它们读的是索引，不是协议。
    - `external`：其余。**这是上界**——里面仍可能有我们手工敲的 curl，
      只是换了台机器、用了普通 UA。页面必须写明这一点，不许写成「非成员读取」。
-3. 复用：fork / star 走 GitHub API，下载量走 pypistats（包名 `dgb`，不是 `drawcommons`）。
+3. 复用：fork / star 走 GitHub API，下载量走 pypistats（包名 `drawcommons-ledger-mcp`，
+   不是站名 `drawcommons`，也不是早期占位名 `dgb`——`dgb` 是别人在 PyPI 上的包）。
    拿不到就写 `null` 并在 `notes` 里写原因——**不写 0**。0 是「测了，是零」，
    null 是「没测到」，两者对读者意义相反。
 4. 「独立部署数」「存活 ≥90 天比例」**不采集**：没有上报入口、没有遥测，也不该
@@ -420,7 +421,8 @@ def main(argv=None):
     ap.add_argument("--db", default="/opt/drawcommons/app/data/ledger.db")
     ap.add_argument("--days", type=int, default=7, help="统计窗口（天），对齐页面上的「近 N 天」")
     ap.add_argument("--repo", default="leigui-888/drawcommons")
-    ap.add_argument("--pkg", default="dgb", help="PyPI 包名。注意是 dgb，不是 drawcommons")
+    ap.add_argument("--pkg", default="drawcommons-ledger-mcp",
+                    help="PyPI 包名。是 drawcommons-ledger-mcp，不是站名 drawcommons")
     ap.add_argument("--no-net", action="store_true", help="不访问 GitHub / PyPI（离线复算日志）")
     ap.add_argument("--print", dest="print_only", action="store_true", help="只打印，不写文件")
     args = ap.parse_args(argv)
