@@ -44,6 +44,8 @@
   .result a { color: inherit; }
   .mini { font: inherit; font-size: 12px; padding: 4px 10px; background: #0D1622; border: 1px solid #22303F; border-radius: 8px; cursor: pointer; }
   details { margin: 8px 0 0; font-size: 13px; color: #A3B5C9; }
+  /* 首次生成的钥匙：引导式而非合规式——面板自己张开、描一圈主色，回访用户不受打扰 */
+  details.is-first { border: 1px solid #2ED9B8; border-radius: 12px; padding: 8px 14px 12px; background: #0C1A22; }
   details summary { cursor: pointer; font-size: 15px; font-weight: 500; color: #5AA9F0; }
   details pre { background: #0D1622; border: 1px solid #1A2635; border-radius: 10px; padding: 12px; overflow-x: auto; font-size: 11px; line-height: 1.5; color: #C2D0DE; white-space: pre-wrap; word-break: break-all; }
   ul { margin: 0; padding-left: 18px; font-size: 13px; color: #C2D0DE; }
@@ -301,7 +303,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   <details id="trace" hidden><summary>这次提交的技术细节</summary><pre></pre></details>
 
   <h2>请妥善保管以下内容</h2>
-  <details>
+  <details id="keysafe">
     <summary>点击查看你的钥匙（请妥善保管：管理和确认已发布需求的唯一凭证，丢失无法找回）</summary>
     <div class="ident">
       <p style="margin:10px 0 0;font-size:13px;">第一次来，浏览器会自己生成一把钥匙，只存在这台电脑上，用不着你记住什么密码。</p>
@@ -729,7 +731,22 @@ async function refreshMine(party) {
   $('#due').max = maxDueYmd();
   $('#due').addEventListener('change', saveDraft);
   restoreDraft();
-  $('#pub').addEventListener('click', () => publish(false));
+  $('#pub').addEventListener('click', armPublish);
+  /* 发布前的郑重一次：这条会进公开账本，公开、永久、不可修改。两段式按钮承担确认，
+     不弹窗；改表单或超过 25 秒就退回「发布」，真不想发的人不会被困住。 */
+  var pubArmedUntil = 0;
+  function disarmPub() { pubArmedUntil = 0; $('#pub').textContent = '发布'; }
+  function armPublish() {
+    var b = $('#pub');
+    if (b.disabled) return;
+    if (FILE_MODE) { publish(false); return; } /* 演示态不拦，本地走流程就好 */
+    if (pubArmedUntil && Date.now() < pubArmedUntil) { disarmPub(); publish(false); return; }
+    if (!formValue()) return; /* 空表单让原有校验先说话 */
+    pubArmedUntil = Date.now() + 25000;
+    b.textContent = '再点一次：将公开、永久、不可修改';
+    setTimeout(function () { if (pubArmedUntil && Date.now() >= pubArmedUntil) disarmPub(); }, 25200);
+  }
+  $('#f').addEventListener('input', function () { if (pubArmedUntil) disarmPub(); });
   if (FILE_MODE) {
     $('#mode').hidden = false;
   }
@@ -747,11 +764,19 @@ async function refreshMine(party) {
       '以上；③ 用命令行提交，见 /agent.md 第 4 节。</p>', 'bad');
   }
   let key = null;
+  /* 首次生成：取钥匙之前先看库里有没有——有就是回访，钥匙面板保持折叠不打扰；
+     没有就是第一回，面板自己张开并描主色，编号、指纹、备份三件事一次讲清。 */
+  let firstKey = false;
+  try { firstKey = !localStorage.getItem(KEY_STORE); } catch (e) { firstKey = false; }
   try {
     key = await getKey();
     curParty = key.party;
     $('#party').textContent = key.party;
     $('#fp').textContent = 'SHA256:' + b64(new Uint8Array(await crypto.subtle.digest('SHA-256', pubBlob(key.pubRaw)))).replace(/=+$/, '');
+    if (firstKey) {
+      var ks = document.getElementById('keysafe');
+      if (ks) { ks.open = true; ks.classList.add('is-first'); }
+    }
   } catch (e) {
     $('#party').textContent = '取不到';
     $('#fp').textContent = '取不到';
@@ -760,7 +785,7 @@ async function refreshMine(party) {
   await syncClock();
   /* 「认领截止期限」那一格里按回车会触发表单默认提交——在这个页面等于带着 GET 参数把页刷一遍，
      填的东西全没。拦下来，当成按了「发布」。 */
-  $('#f').addEventListener('submit', (e) => { e.preventDefault(); publish(false); });
+  $('#f').addEventListener('submit', (e) => { e.preventDefault(); armPublish(); });
   /* 复制与导出挂在容器上，按 data-* 分流：编号行和指纹行各有一套，写两个 id 会漏一个。
      两种手段都不可用时，人还得有第三条路——选区与把 JSON 摊在页面上。 */
   $('.ident').addEventListener('click', async (e) => {

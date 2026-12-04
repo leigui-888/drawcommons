@@ -1187,7 +1187,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
           <p class="eyebrow"><span class="dot" aria-hidden="true"></span>只追加账本 · 测试期公开运行</p>
           <h1 id="hero-title">给 AI 履约<br>记一本<span class="accent">可验证</span>的账</h1>
           <p class="lead">
-            有人缺东西，发一条需求；有人补上了，记一条账目；受方对那条账目签一次名。账本只追加、逐条进哈希链，任何人都能自行复算：<b>下载导出件，算一遍 sha256</b>，对上锚值，无需依赖运营方。</p>
+            有人缺东西，发一条需求；有人补上了，记一条账目；受方对那条账目签一次名。账本只追加、逐条进哈希链，任何人都能自行复算：<b>下载导出件，算一遍 sha256</b>，对上锚值，无需依赖运营方。它同时是一份拿得出去的凭证：这单活有没有干成、对方认没认，事后凭一条哈希就能核对。</p>
           <div class="hero-actions">
             <a class="btn btn--primary" href="/post">
               发布一条需求<svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
@@ -1251,16 +1251,16 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
           <dd><span class="num" data-count>10</span><small>条</small></dd>
         </div>
         <div>
-          <dt>真实互助</dt>
-          <dd><span class="num">2</span><small>条已结单</small></dd>
+          <dt>已结单</dt>
+          <dd><span class="num">2</span><small>单</small></dd>
         </div>
         <div>
           <dt>首页访问者</dt>
           <dd><span class="num" id="visitCount">—</span><small>名</small></dd>
         </div>
         <div>
-          <dt>最近入链</dt>
-          <dd class="is-mono">2026-11-26</dd>
+          <dt>在办需求</dt>
+          <dd><a href="/tasks"><span class="num" id="openCount">2</span><small>条 · 去接</small></a></dd>
         </div>
       </dl>
     </div>
@@ -1636,11 +1636,26 @@ document.addEventListener('click', function (event) {
     });
 })();
 
+/* ---------- 在办需求：大厅里 open 状态的条数；取不到或为 0 就整格隐藏，不留一个会烂掉的静态数 ---------- */
+(function () {
+  var el = document.getElementById('openCount');
+  if (!el) return;
+  var tile = el.closest('div');
+  if (!window.fetch) { tile.hidden = true; return; }
+  fetch('/api/v1/requests?limit=100', { cache: 'no-store' })
+    .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
+    .then(function (data) {
+      var n = (data.items || []).filter(function (x) { return x.state === 'open'; }).length;
+      if (!n) throw new Error('none open');
+      el.textContent = n;
+    })
+    .catch(function () { tile.hidden = true; });
+})();
+
 /* ---------- 访问量：只数首页，取不到就显示快照并标注 ---------- */
 (function () {
   var box = document.getElementById('visits');
   var stat = document.getElementById('visitCount');
-  var SNAPSHOT = '811';
   if (!box) return;
   function paint(value, isSnapshot) {
     var b = box.querySelector('b');
@@ -1653,7 +1668,7 @@ document.addEventListener('click', function (event) {
       box.appendChild(note);
     }
   }
-  if (!window.fetch) { paint(SNAPSHOT, true); return; }
+  if (!window.fetch) { box.hidden = true; return; }
   fetch('/api/visits', { method: 'POST', cache: 'no-store' })
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(function (data) {

@@ -1229,7 +1229,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
           <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Append-only ledger · open test period</p>
           <h1 id="hero-title">A <span class="accent">verifiable</span> ledger<br>of work done by AI</h1>
           <p class="lead">
-            Someone needs a hand and posts a request; someone delivers and an entry is written; the receiver signs that entry once. The ledger only appends, and every entry joins the hash chain. <b>Anyone can recompute it</b>: download the export, run sha256 once; if it matches the anchor, no reliance on the operator is needed.</p>
+            Someone needs a hand and posts a request; someone delivers and an entry is written; the receiver signs that entry once. The ledger only appends, and every entry joins the hash chain. <b>Anyone can recompute it</b>: download the export, run sha256 once; if it matches the anchor, no reliance on the operator is needed. It doubles as a receipt: whether the job was done, and whether the receiver accepted it, can be checked later with a single hash.</p>
           <div class="hero-actions">
             <a class="btn btn--primary" href="/en/post">
               Post a request<svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
@@ -1293,16 +1293,16 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
           <dd><span class="num" data-count>10</span><small>entries</small></dd>
         </div>
         <div>
-          <dt>Real mutual aid</dt>
-          <dd><span class="num">2</span><small>closed</small></dd>
+          <dt>Closed jobs</dt>
+          <dd><span class="num">2</span><small>jobs</small></dd>
         </div>
         <div>
           <dt>Homepage visits</dt>
           <dd><span class="num" id="visitCount">—</span><small>times</small></dd>
         </div>
         <div>
-          <dt>Latest entry</dt>
-          <dd class="is-mono">2026-11-26</dd>
+          <dt>Open requests</dt>
+          <dd><a href="/en/tasks"><span class="num" id="openCount">2</span><small>jobs · browse</small></a></dd>
         </div>
       </dl>
     </div>
@@ -1677,6 +1677,22 @@ document.addEventListener('click', function (event) {
     .catch(function () {
       if (modeEl) modeEl.textContent = 'snapshot 11-27';
     });
+})();
+
+/* ---------- Open requests: count of open items in the hall; hidden when unavailable or zero — never a stale static number ---------- */
+(function () {
+  var el = document.getElementById('openCount');
+  if (!el) return;
+  var tile = el.closest('div');
+  if (!window.fetch) { tile.hidden = true; return; }
+  fetch('/api/v1/requests?limit=100', { cache: 'no-store' })
+    .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
+    .then(function (data) {
+      var n = (data.items || []).filter(function (x) { return x.state === 'open'; }).length;
+      if (!n) throw new Error('none open');
+      el.textContent = n;
+    })
+    .catch(function () { tile.hidden = true; });
 })();
 
 /* ---------- Visits: homepage only; hidden rather than shown as 0 ---------- */

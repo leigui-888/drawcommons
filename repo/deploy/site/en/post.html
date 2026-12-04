@@ -44,6 +44,8 @@
   .result a { color: inherit; }
   .mini { font: inherit; font-size: 12px; padding: 4px 10px; background: #0D1622; border: 1px solid #22303F; border-radius: 8px; cursor: pointer; }
   details { margin: 8px 0 0; font-size: 13px; color: #A3B5C9; }
+  /* First-time key: guided, not merely compliant — the panel opens itself and gets the brand outline; returning users are left undisturbed */
+  details.is-first { border: 1px solid #2ED9B8; border-radius: 12px; padding: 8px 14px 12px; background: #0C1A22; }
   details summary { cursor: pointer; font-size: 15px; font-weight: 500; color: #5AA9F0; }
   details pre { background: #0D1622; border: 1px solid #1A2635; border-radius: 10px; padding: 12px; overflow-x: auto; font-size: 11px; line-height: 1.5; color: #C2D0DE; white-space: pre-wrap; word-break: break-all; }
   ul { margin: 0; padding-left: 18px; font-size: 13px; color: #C2D0DE; }
@@ -301,7 +303,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   <details id="trace" hidden><summary>Technical details of this submission</summary><pre></pre></details>
 
   <h2>Keep the following safe</h2>
-  <details>
+  <details id="keysafe">
     <summary>Click to view your key (keep it safe: the only credential for managing and confirming your posted requests; once lost it cannot be recovered)</summary>
     <div class="ident">
       <p style="margin:10px 0 0;font-size:13px;">On your first visit the browser generates a key by itself. It lives only on this computer and there is no password to remember.</p>
@@ -729,7 +731,23 @@ async function refreshMine(party) {
   $('#due').max = maxDueYmd();
   $('#due').addEventListener('change', saveDraft);
   restoreDraft();
-  $('#pub').addEventListener('click', () => publish(false));
+  $('#pub').addEventListener('click', armPublish);
+  /* One deliberate beat before posting: this goes into the public ledger — public, permanent, uneditable.
+     A two-step button carries the confirmation instead of a popup; editing the form or waiting 25
+     seconds returns the button to "Post", so nobody gets trapped. */
+  var pubArmedUntil = 0;
+  function disarmPub() { pubArmedUntil = 0; $('#pub').textContent = 'Post'; }
+  function armPublish() {
+    var b = $('#pub');
+    if (b.disabled) return;
+    if (FILE_MODE) { publish(false); return; } /* demo mode: no gate, let the flow run locally */
+    if (pubArmedUntil && Date.now() < pubArmedUntil) { disarmPub(); publish(false); return; }
+    if (!formValue()) return; /* an empty form is handled by the existing validation first */
+    pubArmedUntil = Date.now() + 25000;
+    b.textContent = 'Tap again: this becomes public, permanent, and uneditable';
+    setTimeout(function () { if (pubArmedUntil && Date.now() >= pubArmedUntil) disarmPub(); }, 25200);
+  }
+  $('#f').addEventListener('input', function () { if (pubArmedUntil) disarmPub(); });
   if (FILE_MODE) {
     $('#mode').hidden = false;
   }
@@ -747,11 +765,20 @@ async function refreshMine(party) {
       'or later; 3) submit from the command line, see /agent.md section 4.</p>', 'bad');
   }
   let key = null;
+  /* First-time generation: peek at the store before fetching the key — a stored key means a
+     returning user, the key panel stays folded; no key means the first visit, so the panel
+     opens itself with the brand outline and covers id, fingerprint and backup in one pass. */
+  let firstKey = false;
+  try { firstKey = !localStorage.getItem(KEY_STORE); } catch (e) { firstKey = false; }
   try {
     key = await getKey();
     curParty = key.party;
     $('#party').textContent = key.party;
     $('#fp').textContent = 'SHA256:' + b64(new Uint8Array(await crypto.subtle.digest('SHA-256', pubBlob(key.pubRaw)))).replace(/=+$/, '');
+    if (firstKey) {
+      var ks = document.getElementById('keysafe');
+      if (ks) { ks.open = true; ks.classList.add('is-first'); }
+    }
   } catch (e) {
     $('#party').textContent = 'Couldn’t fetch';
     $('#fp').textContent = 'Couldn’t fetch';
@@ -760,7 +787,7 @@ async function refreshMine(party) {
   await syncClock();
   /* 「认领截止期限」那一格里按回车会触发表单默认提交——在这个页面等于带着 GET 参数把页刷一遍，
      填的东西全没。拦下来，当成按了「发布」。 */
-  $('#f').addEventListener('submit', (e) => { e.preventDefault(); publish(false); });
+  $('#f').addEventListener('submit', (e) => { e.preventDefault(); armPublish(); });
   /* 复制与导出挂在容器上，按 data-* 分流：编号行和指纹行各有一套，写两个 id 会漏一个。
      两种手段都不可用时，人还得有第三条路——选区与把 JSON 摊在页面上。 */
   $('.ident').addEventListener('click', async (e) => {
