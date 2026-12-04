@@ -1010,6 +1010,13 @@ class Handler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             self._fail("DGB_ING_021", "必须带 Content-Length", endpoint)
             return
+        if length < 0:
+            # 负数不是「超限」是「畸形」：int() 接得下，但 rfile.read 只认 -1，
+            # 负数会炸出未捕获的 ValueError（2026-12-04 实测），落在 try 块之外、
+            # 客户端拿不到错误 JSON。归 021，与「缺头」同码不同 detail。
+            self._fail("DGB_ING_021", f"Content-Length 非法：{length}", endpoint)
+            self.close_connection = True
+            return
         if length > MAX_BODY:
             # 不读也不留连接：读掉一个 10MB 的体只是为了扔掉它，等于替攻击者做带宽。
             self._fail("DGB_ING_020", f"请求体上限 {MAX_BODY} 字节", endpoint)

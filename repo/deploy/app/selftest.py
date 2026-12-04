@@ -30,6 +30,7 @@ import ast
 import base64
 import datetime
 import hashlib
+import http.client
 import json
 import os
 import shutil
@@ -651,6 +652,22 @@ def main() -> int:
         finally:
             ingest.MAX_BODY = old_max
         T.check("正式上限是 64 KiB", old_max == 64 * 1024, str(old_max))
+        # 负数 Content-Length：int() 接得下，rfile.read 只认 -1。此前负数落在
+        # try 块之外，会炸出未捕获的 ValueError（2026-12-04 实测），客户端拿不到
+        # 错误 JSON。现在应与缺头同码 411。走已知端点，才能到得了长度检查那一步。
+        _conn = http.client.HTTPConnection("127.0.0.1", int(base.rsplit(":", 1)[1]),
+                                           timeout=10)
+        try:
+            _conn.putrequest("POST", "/api/v1/entry")
+            _conn.putheader("Content-Type", "application/json")
+            _conn.putheader("Content-Length", "-1")
+            _conn.endheaders(b"{}")
+            _resp = _conn.getresponse()
+            _st, _r = _resp.status, json.loads(_resp.read() or b"{}")
+        finally:
+            _conn.close()
+        T.check("负数 Content-Length → 411 DGB_ING_021",
+                _st == 411 and _r.get("error") == "DGB_ING_021", f"{_st} {_r}")
         req = urllib.request.Request(base + "/api/v1/nope", data=b"{}", method="POST",
                                      headers={"Content-Type": "application/json"})
         try:
