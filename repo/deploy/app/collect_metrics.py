@@ -37,7 +37,7 @@
 用法
 ----
     python3 collect_metrics.py \
-        --log /opt/drawcommons/data/access.log \
+        --log "/opt/drawcommons/data/access*.log*" \
         --out /opt/drawcommons/app/data/metrics.json \
         --db  /opt/drawcommons/app/data/ledger.db \
         --days 7
@@ -360,6 +360,15 @@ def build(args):
         return None
     scan_all = scan(log_paths, args.days)
     c = scan_all["counts"]
+    # 2026-12-04：轮转后 daily 只剩 1 行，页面却写着「8 行」，而脚本一声不响。
+    # 这里把「读了几个文件、盖住几天」打出来，缺口下次能一眼看见。
+    log("日志 %d 个文件（%s）· %d 行 · %s → %s"
+        % (len(log_paths), "、".join(os.path.basename(p) for p in log_paths),
+           scan_all["lines"],
+           (datetime.fromtimestamp(scan_all["first_ts"], CST).isoformat(timespec="seconds")
+            if scan_all["first_ts"] else "-"),
+           (datetime.fromtimestamp(scan_all["last_ts"], CST).isoformat(timespec="seconds")
+            if scan_all["last_ts"] else "-")))
     ledger, ledger_note = ledger_stats(args.db)
 
     reuse = {"github": None, "pypi": None}
@@ -416,7 +425,8 @@ def build(args):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="聚合公共品指标，写一份 JSON")
     ap.add_argument("--log", action="append", default=None,
-                    help="访问日志路径，可重复；支持通配。默认 <data>/access.log*")
+                    help="访问日志路径，可重复；支持通配。默认 <data>/access*.log*，"
+                         "要能匹配 Caddy 轮转出的 access-<时间>-size.log.gz")
     ap.add_argument("--out", default="/opt/drawcommons/app/data/metrics.json")
     ap.add_argument("--db", default="/opt/drawcommons/app/data/ledger.db")
     ap.add_argument("--days", type=int, default=7, help="统计窗口（天），对齐页面上的「近 N 天」")
@@ -427,7 +437,7 @@ def main(argv=None):
     ap.add_argument("--print", dest="print_only", action="store_true", help="只打印，不写文件")
     args = ap.parse_args(argv)
     if not args.log:
-        args.log = ["/opt/drawcommons/data/access.log*"]
+        args.log = ["/opt/drawcommons/data/access*.log*"]
 
     body = build(args)
     if body is None:
