@@ -296,7 +296,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     </div>
 
     <button class="btn primary" id="take">I’ll do this</button>
-    <div id="out" class="msg" hidden></div>
+    <div id="out" class="msg" hidden aria-live="polite" tabindex="-1"></div>
 
     <div class="card mail" id="byMailBox" hidden>
       <p class="note" style="margin:0 0 2px;">The poster’s contact address (visible after you claim)</p>
@@ -672,6 +672,8 @@ function setOut(html, kind) {
   o.hidden = false;
   o.className = 'msg ' + (kind || '');
   o.innerHTML = html;
+  /* 焦点跟到结果区：读屏与键盘用户不用再摸索结果落在哪。 */
+  o.focus();
 }
 
 function wantId() {
@@ -762,13 +764,15 @@ function fail(r) {
   const code = j.error || ('HTTP ' + r.status);
   const hint = j.hint || j.detail || (r.text || '').slice(0, 200);
   const known = {
-    DGB_LED_020: 'This request is no longer open — someone may have just taken it. Check its latest state on the browse page.',
+    DGB_LED_020: 'This request is no longer open — someone may have just taken it. Check its latest state on the <a href="/en/tasks">browse page</a>.',
     DGB_LED_037: 'The terms this page sent do not match the row in the ledger, and the server does not allow changing terms at claim time. That is a bug on this page, not a mistake you made.',
     DGB_ING_011: 'This step cannot be submitted by you: only open requests can be claimed, and only by the claimer’s own signature.',
     DGB_ING_009: 'A submitted field is invalid; the text is below.',
     DGB_ING_004: 'Your clock is too far from the server’s and the signature was treated as expired. Sync the system time and try again.',
   };
-  setOut('<b>Claim failed (' + esc(code) + '）</b><p>' + esc(known[code] || hint) + '</p>', 'bad');
+  /* known is a site-side map and may contain on-site links; hint comes from the response and must be escaped. */
+  const body = known[code] || esc(hint);
+  setOut('<b>Claim failed (' + esc(code) + '）</b><p>' + body + '</p>', 'bad');
 }
 
 async function showKey(k) {

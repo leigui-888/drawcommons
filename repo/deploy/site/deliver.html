@@ -337,7 +337,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     </div>
 
     <button class="btn primary" id="give">交付这一单</button>
-    <div id="out" class="msg" hidden></div>
+    <div id="out" class="msg" hidden aria-live="polite" tabindex="-1"></div>
     <div id="ents" class="ents" hidden></div>
 
     <h2>请妥善保管以下内容</h2>
@@ -716,6 +716,8 @@ function setOut(html, kind) {
   o.hidden = false;
   o.className = 'msg ' + (kind || '');
   o.innerHTML = html;
+  /* 焦点跟到结果区：读屏与键盘用户不用再摸索结果落在哪。 */
+  o.focus();
 }
 
 /* 交付方式只换「下面露出哪一栏」，不动任何账本字段；真正的差别在提交那一刻：

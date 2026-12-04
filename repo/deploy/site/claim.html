@@ -296,7 +296,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     </div>
 
     <button class="btn primary" id="take">我要做这个</button>
-    <div id="out" class="msg" hidden></div>
+    <div id="out" class="msg" hidden aria-live="polite" tabindex="-1"></div>
 
     <div class="card mail" id="byMailBox" hidden>
       <p class="note" style="margin:0 0 2px;">发布方留下的联系邮箱（认领之后才可见）</p>
@@ -672,6 +672,8 @@ function setOut(html, kind) {
   o.hidden = false;
   o.className = 'msg ' + (kind || '');
   o.innerHTML = html;
+  /* 焦点跟到结果区：读屏与键盘用户不用再摸索结果落在哪。 */
+  o.focus();
 }
 
 function wantId() {
@@ -762,13 +764,15 @@ function fail(r) {
   const code = j.error || ('HTTP ' + r.status);
   const hint = j.hint || j.detail || (r.text || '').slice(0, 200);
   const known = {
-    DGB_LED_020: '这一条需求已经不是「待认领」了——可能刚被别人接走。回浏览页看一眼最新状态。',
+    DGB_LED_020: '这一条需求已经不是「待认领」了——可能刚被别人接走。到<a href="/tasks">浏览页</a>看一眼最新状态。',
     DGB_LED_037: '页面带上去的条款与账本里那一行对不上，服务端不允许在认领时改条款。这是页面的问题，不是你操作错了。',
     DGB_ING_011: '这一步不能由你提交：认领只对「待认领」的单，且只能由认领方本人签。',
     DGB_ING_009: '提交的字段不合法，原文见下面。',
     DGB_ING_004: '本机时间与服务端差得太多，签名被当成过期。把系统时间校准后再试。',
   };
-  setOut('<b>没认领成功（' + esc(code) + '）</b><p>' + esc(known[code] || hint) + '</p>', 'bad');
+  /* known 是站内写死的映射，允许带站内链接；hint 来自外部响应，必须转义。 */
+  const body = known[code] || esc(hint);
+  setOut('<b>没认领成功（' + esc(code) + '）</b><p>' + body + '</p>', 'bad');
 }
 
 async function showKey(k) {
