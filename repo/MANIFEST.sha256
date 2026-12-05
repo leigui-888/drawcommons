@@ -2,7 +2,7 @@
 # 生成：cd repo && python ../evidence/regen_repo_manifest.py
 # 校验：sha256sum -c MANIFEST.sha256
 # 口径：git ls-files --cached --others --exclude-standard（与 repo_lint 的 tracked_files 同源）
-# 生成时点：2026-12-04　条目：114
+# 生成时点：2026-12-05　条目：114
 #
 # 本清单只固定字节，不解释内容；条款与规范的含义以各文件正文为准。
 eb2a9bfb80d726dd2d2de8781f90607b47bb6b24e4af69863c6320954b9ab8fa  CONTRIBUTING.md
@@ -19,7 +19,7 @@ b93108bc1a1c920d3a1a5be8999619af9be11d35ee97055eb0073b0465e15494  REVIEWS.md
 f9ad51b3b30e49ec6efb8ffe8c33a17d1fbeced697c0eb61ce9aac38732fa40f  allowed_signers
 5710a71c146ffb7d976d875447db401c8d989fc71dbc2298405f7b6550b677b3  credits.json
 b18ae5c06cebb4359a963e717d59973d857c4af9affaa9eb61d57cd11cc61431  credits.json.license
-dbcfa2baeec84be3e7afeed4082c635fb450219c275f344a2ce6e5147d759a28  deploy/Caddyfile
+23dafa6c2985669089665b7067432feb85edeae51a11a63bf4bb0453ede88286  deploy/Caddyfile
 9ae3674736991083599cfb16114757a8618ddff6c26c0d66f9cd4a57171897a3  deploy/README.md
 8021a45d7808c7608fcb0c65bd10c8639e4ac55af960e08f8083fef22193e53d  deploy/app/Dockerfile
 c57da7345e605b7724166f85e71724fb7e022d91ee54b68f93f720628db6afd9  deploy/app/Dockerfile.ingest
@@ -39,12 +39,12 @@ a326f4cc38fd1a853587fe4b4e30e457adca2295e2e8cf101d25bbc872b0ed14  deploy/app/ima
 edafb1b5b24e5023b66338f32de8423b32b68ee809e079c8737340f6d842be9c  deploy/app/images/welcome-2.jpg
 0dc5134f5fbceaf8080d3544a43f4b4eeae880e9aeba1a18bdf55b52c89c81e6  deploy/app/images/welcome-3-m.jpg
 7c184417618447b90e10d191bb719b27777cfdd60d6ed248dda1f48a270d44a0  deploy/app/images/welcome-3.jpg
-30f7b5efb4ec7d5093981554ec32800d37448455059b9e4d11e4d72f8959bedc  deploy/app/ingest.py
+62f6fa9fb64f1d9de2371a1bb2dc71c6273492ec6aa5bc3de6af1664fa7c2dfa  deploy/app/ingest.py
 5ef229abf11bcffb76082d866c3ddd750b8123b8fc82b5bb7c6ef942451e568d  deploy/app/ledger_hash.py
-cc9ca8d1f6e7ed0abb939914d6c8a7f7b8e1cdded6b4128f69e294a2924a275a  deploy/app/ledger_store.py
+43e19f13f9c7aa8a56b007c740e8322b495e308bf09a41f2e25174f608d422aa  deploy/app/ledger_store.py
 f3f2afdc7b07c41a520e7574d1173c4ff42f000e791173a0359313041ecaa060  deploy/app/legal.py
 3949f1501a2ff7a97d8ec5ba47f6f91ed1393364d7b5041d381cc455caf9b2ea  deploy/app/resources.md
-d253202aa5a09ad4233bb3fb0b5d72197a0b4bd3a1a351c0e5402a40bae1904d  deploy/app/selftest.py
+3c83b5b62995388065174c8a72fa11f37e17a63c4239dd3c0e3152de671a3bf6  deploy/app/selftest.py
 659406b1f2a1f02e3af4d7cbd7e8dfc6af621ab3f59317a0ac36233e54d49c3f  deploy/app/signing.py
 7d04b6d182886b08ea8ad7a460f58be03d3b6e57babc9be7d7e42e62fd53e67b  deploy/compose.yml
 05a21bd99aeaf1cfcc8daf45c8849f1fe14b95241771f8c76f92cbde327c0067  deploy/daily.sh
@@ -114,7 +114,7 @@ a0d17cf26e185dc588029840133c3c342bc1f9d96f58f61c4cbcd2d874b359c1  licenses/CC-BY
 29f3fa439e7944e24077a92ff6d9caf2d6dcf4013df1aa03021de687d0321ddd  spec/README.md
 290f16de880687945ded3f8a78b3b5dd265261c7963679a4fd64fc17f9be5630  spec/entry.schema.json
 2014cc0ae8e3a469731b47325a3f6c8e76ecd03b089bc27f61fcbb8389c1c87b  spec/entry.schema.json.license
-5572e632448e3313b77381f5f14a21ad18978b3aea113c2afe99af575e2c9050  spec/ingest.md
+a026027043693a3c234802994eb644c5f1210a4e9d34ab40d1c1dee014d443d6  spec/ingest.md
 d5128dc47dada56079840e42df87c2b3f9c66701df7f35a2fcfea425424c79bb  spec/request.md
 95912341fc7bce6962a309e7cb142a1e82ead1bee101d61ed224c46672bfbc79  spec/request.schema.json
 27cdc4f5fdc563749f5e16971acd36f7d2de241c2375d2dbf95513f8beb61359  spec/request.schema.json.license

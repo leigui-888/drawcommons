@@ -655,13 +655,17 @@ def main() -> int:
         # 负数 Content-Length：int() 接得下，rfile.read 只认 -1。此前负数落在
         # try 块之外，会炸出未捕获的 ValueError（2026-12-04 实测），客户端拿不到
         # 错误 JSON。现在应与缺头同码 411。走已知端点，才能到得了长度检查那一步。
+        # 2026-12-05：**不随头带体**。带体时服务器按 411 直接关连接、体没人读，
+        # 未读字节触发 RST，客户端有时在读到响应前就收到 abort（WinError 10053）——
+        # 12-05 判据 battery 里红了这一次。负数长度本身要验的是「服务端怎么答」，
+        # 与有没有体无关，去掉体即消掉这条竞态。
         _conn = http.client.HTTPConnection("127.0.0.1", int(base.rsplit(":", 1)[1]),
                                            timeout=10)
         try:
             _conn.putrequest("POST", "/api/v1/entry")
             _conn.putheader("Content-Type", "application/json")
             _conn.putheader("Content-Length", "-1")
-            _conn.endheaders(b"{}")
+            _conn.endheaders()
             _resp = _conn.getresponse()
             _st, _r = _resp.status, json.loads(_resp.read() or b"{}")
         finally:
