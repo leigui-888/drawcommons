@@ -32,8 +32,11 @@ drawcommons.org {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		Content-Security-Policy "frame-ancestors 'none'"
-		X-Frame-Options "DENY"
+		# 2026-12-05 撤掉全站 CSP/XFO（曾在这里放 frame-ancestors 'none' + DENY）：
+		# header 段对反代响应同样生效，会把 app 自己的窄 CSP（script-src 'none'）
+		# 整个覆盖掉——防嵌入没白加，脚本白名单先没了，是净倒退。
+		# 防嵌入头现在只加在人读静态页（见末尾兜底块）与 /sign 签署页；
+		# app 渲染的页面由 app.py 自带更严的 CSP，不该被代理层碰。
 		# 2026-11-26 撤掉全站 noindex。11-17 加它的理由是「测试期、站点里还是结构样例」，
 		# 现在协议已公示、账本有真实闭环、MCP 已发布，公开投放要求搜索结果能收到站点——
 		# 保留它就等于「投放只是发链接」，而且没有第二次机会。
@@ -87,6 +90,9 @@ drawcommons.org {
 		root * /srv/git/sign
 		# 这是某个人正在签的一单，不该被搜索引擎收进去
 		header X-Robots-Tag "noindex, nofollow"
+		# 签署页是人读页面且页内有脚本：防嵌入照加（CSP 不含 script-src，不影响页内 JS）
+		header Content-Security-Policy "frame-ancestors 'none'"
+		header X-Frame-Options "DENY"
 		file_server
 	}
 
@@ -224,6 +230,11 @@ drawcommons.org {
 	# 真正要补的是入口：导航、/notices 卡片、en_map.json 译文，否则页面在、没人找得到。
 	handle {
 		root * /srv/site
+		# 人读静态页的防嵌入（2026-12-05 从全站 header 段挪到这里）：
+		# CSP 只含 frame-ancestors，不含 script-src——这批页面要跑 JS，
+		# 窄 CSP 会把密钥生成、签名、取单全废掉。app 渲染页的窄 CSP 不经这里。
+		header Content-Security-Policy "frame-ancestors 'none'"
+		header X-Frame-Options "DENY"
 		try_files {path} {path}.html {path}/index.html
 		file_server
 	}
