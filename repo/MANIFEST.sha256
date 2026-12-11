@@ -2,7 +2,8 @@
 # 生成：cd repo && python ../evidence/regen_repo_manifest.py
 # 校验：sha256sum -c MANIFEST.sha256
 # 口径：git ls-files --cached --others --exclude-standard（与 repo_lint 的 tracked_files 同源）
-# 生成时点：2026-12-05　条目：114
+# 条目：114
+# 重算时点：见本文件的 git 提交时间——日期写进正文，会让清单每天自我失配
 #
 # 本清单只固定字节，不解释内容；条款与规范的含义以各文件正文为准。
 eb2a9bfb80d726dd2d2de8781f90607b47bb6b24e4af69863c6320954b9ab8fa  CONTRIBUTING.md
@@ -44,7 +45,7 @@ edafb1b5b24e5023b66338f32de8423b32b68ee809e079c8737340f6d842be9c  deploy/app/ima
 43e19f13f9c7aa8a56b007c740e8322b495e308bf09a41f2e25174f608d422aa  deploy/app/ledger_store.py
 f3f2afdc7b07c41a520e7574d1173c4ff42f000e791173a0359313041ecaa060  deploy/app/legal.py
 3949f1501a2ff7a97d8ec5ba47f6f91ed1393364d7b5041d381cc455caf9b2ea  deploy/app/resources.md
-3c83b5b62995388065174c8a72fa11f37e17a63c4239dd3c0e3152de671a3bf6  deploy/app/selftest.py
+28f4d17b2df808723d9bb8921d549bb4113fa162bbcc0ed47905a197fc97d23f  deploy/app/selftest.py
 659406b1f2a1f02e3af4d7cbd7e8dfc6af621ab3f59317a0ac36233e54d49c3f  deploy/app/signing.py
 7d04b6d182886b08ea8ad7a460f58be03d3b6e57babc9be7d7e42e62fd53e67b  deploy/compose.yml
 05a21bd99aeaf1cfcc8daf45c8849f1fe14b95241771f8c76f92cbde327c0067  deploy/daily.sh

@@ -27,7 +27,6 @@ R9 一直是失败的：仓库里没有 MANIFEST，第三方拿到仓库后**没
 from __future__ import annotations
 
 import argparse
-import datetime
 import hashlib
 import os
 import subprocess
@@ -64,7 +63,7 @@ def digest(root: str, rel: str) -> str:
     return h.hexdigest()
 
 
-def build(root: str, when: str) -> tuple[str, list[tuple[str, str]]]:
+def build(root: str, when: str | None = None) -> tuple[str, list[tuple[str, str]]]:
     files = [f for f in tracked(root) if f != NAME]
     rows = [(digest(root, f), f) for f in files]
     head = [
@@ -72,7 +71,8 @@ def build(root: str, when: str) -> tuple[str, list[tuple[str, str]]]:
         "# 生成：cd repo && python ../evidence/regen_repo_manifest.py",
         "# 校验：sha256sum -c MANIFEST.sha256",
         "# 口径：git ls-files --cached --others --exclude-standard（与 repo_lint 的 tracked_files 同源）",
-        f"# 生成时点：{when}　条目：{len(rows)}",
+        f"# 条目：{len(rows)}",
+        "# 重算时点：见本文件的 git 提交时间——日期写进正文，会让清单每天自我失配",
         "#",
         "# 本清单只固定字节，不解释内容；条款与规范的含义以各文件正文为准。",
     ]
@@ -84,9 +84,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("root", nargs="?", default=".")
     ap.add_argument("--check", action="store_true", help="只校验，不写文件")
-    # 默认取当天。原先是写死的 `2026-11-12`：不带参数跑会写出一个五天前的「生成时点」，
-    # 而那一行不参与 --check（注释行被跳过），于是过期日期可以一路留着不被发现。
-    ap.add_argument("--when", default=datetime.date.today().isoformat())
+    # 2026-12-11：正文不再写「生成时点」。原先每天一个日期，而根 MANIFEST 又把本文件
+    # 整体入表（记它的 sha256），于是「什么都没改」也会让根清单每天失配一条——
+    # 判据一旦天天喊狼来了，真漂移就没人信了。清单只固定字节与条目数，日期以
+    # git 提交时间为准。参数保留只为不破坏旧调用（check.sh、手册里都带它）。
+    ap.add_argument("--when", default=None, help="已弃用：日期不再写入正文")
     a = ap.parse_args()
     root = os.path.abspath(a.root)
     text, rows = build(root, a.when)
