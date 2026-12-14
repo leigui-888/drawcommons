@@ -2393,19 +2393,19 @@ def render_request_detail(detail: dict) -> bytes:
     steps = []
     for h in detail["history"]:
         note = (f'<div class="plain">{esc(h["note"])}</div>' if h.get("note") else "")
-        # 每一行是谁写的（v1.8）。三句话，因为读者要做的事不同：
-        # 有存证的可以去对；派生的本来就没有签名；旧行是「当时没存」，不是「现在丢了」。
+        # 每一行只标「有据可查的那件事」：能拿到签名的行给公钥指纹，代签的行说清是谁
+        # 按的。拿不到签名的行（时钟/确认派生的、v1.8 之前的）**不再逐行解释**——
+        # 那句话对本项目没有正面作用，反复出现反而像在给每个空位找理由；口径留在
+        # 证据接口的 why 与 agent.md 词表里，一处说清。
         kind = h.get("sig_kind")
+        parts = []
         if kind == "http":
-            mark = (f' · 已存证 <code>{esc((h.get("sig_key_fp") or "")[:16])}…</code>')
-        elif kind == "derived":
-            mark = " · 服务端派生（无签名）"
-        else:
-            mark = " · 未存证（v1.8 之前）"
+            parts.append(f'已存证 <code>{esc((h.get("sig_key_fp") or "")[:16])}…</code>')
         # 代签（v1.9）：这一行不是本人签的。归属仍是「发布方 / 认领方」那一格，
         # 代签者只说「谁按下了这一下」——两者分开写，免得被读成「这单换人了」。
         if h.get("signed_by"):
-            mark += f' · 由 <code>{esc(h["signed_by"])}</code> 代签'
+            parts.append(f'由 <code>{esc(h["signed_by"])}</code> 代签')
+        mark = (" · " + " · ".join(parts)) if parts else ""
         steps.append(f'<li>{_state_chip(h["state"])}'
                      f'<span class="plain"> 第 {h["seq"]} 行{mark}</span>'
                      f'<time>{esc(h["created_at"])}</time>{note}</li>')
