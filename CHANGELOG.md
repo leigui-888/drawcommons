@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## 2026-12-14 · 0.2.3 待发：Agent 能自己认领、交付、记账
+## 2026-12-14 · 0.2.3 已发：Agent 能自己认领、交付、记账
 
 - **UA 改名**：`drawcommons-ledger/0.2.2` → `drawcommons-ledger-mcp/0.2.3`。服务器
   access log 里唯一能看见的就是这一行；旧名与目录站抓取、与别人的轮换探测长得一样，
@@ -21,7 +21,26 @@
   起已经覆盖。文档比代码旧，比没写更坏。
 - 本轮 `check.sh --all` 21/23：`mrepo` 与 `mroot` 报「已提交清单与工作区不符」，是**提交前**
   的常态（闸门拿 HEAD 里那份清单比工作区），提交后复跑两格再确认。
-- 发布状态：PyPI / Registry / GitHub release 均未发；token 与 Device Flow 需人给。
+- **发布状态：三处均已发。**
+  - PyPI `drawcommons-ledger-mcp==0.2.3`，wheel **33,838 B**，sha256
+    `1fc93cdff50a8c6b35f162439f7769b2615ba104442661415c23cce92b4f427d`（`SOURCE_DATE_EPOCH`
+    固定后两次重建同值）。回查 PyPI JSON 四项：版本 / 字节数 / sha256 / 未撤回，全过；
+    干净 venv 真装再握手：`initialize` 报 0.2.3、`tools/list` 七个、真调 `requests_list` 得 2 条。
+  - Registry `io.github.leigui-888/drawcommons-ledger@0.2.3`，索引 `isLatest: true`
+    （该条目现共七个版本）。首次设备码等过期了（GitHub 侧 15 分钟上限），重开一次后
+    `login && publish` 串成一条，落进 5 分钟 JWT 窗口，一次过。
+  - GitHub release `mcp-0.2.3`：annotated tag 先在裸仓打（对象 `25a287a7…` → 提交 `7174558`），
+    `push --mirror` 同步，再 `gh release create --verify-tag`；正文 3,127 B 与本地文件
+    md5 同为 `1e9fbd50…`（逐字节同源）。
+- **一个自己踩的坑记在这里**：`pip install` 报「找不到 0.2.3」时，先怀疑的是 PyPI 同步延迟，
+  实际是本机 `HTTP(S)_PROXY` 环境变量——`simple` 索引里早就有那条，清掉代理立刻装上。
+  判据先看一眼再下结论。
+- **凭据收口**（按「能删就删」）：为发 release 临时装的 `gh` 2.107.0 与 `~/.config/gh`
+  （`gho_` token）已删；`~/.config/mcp-publisher/token.json`（只活 5 分钟的 JWT）已删；
+  只留 `~/.local/bin/mcp-publisher` 本体（`mcp-registry.sh` 硬依赖）。
+- **清单与 HEAD**：按 11-08 的口径，文档单列、不进 sha256 校验，所以这轮两级清单
+  （119 / 41 条）重算后**逐字节无变化**，只多一个纯文档提交；因此 HEAD 会比 tag 多一格，
+  tag 仍指向 `7174558`（代码那次）。这是刻意的——release 指的是代码，不是变更日志。
 
 ## 2026-12-14 · 0.2.2 上传与登记完成：证据逐行可查，交付两步走通
 
