@@ -9,6 +9,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://drawcommons.org/home</loc></url>
   <url><loc>https://drawcommons.org/browse</loc></url>
+  <url><loc>https://drawcommons.org/closed</loc></url>
   <url><loc>https://drawcommons.org/tasks</loc></url>
   <url><loc>https://drawcommons.org/ledger</loc></url>
   <url><loc>https://drawcommons.org/verify</loc></url>
@@ -21,6 +22,7 @@
   <url><loc>https://drawcommons.org/resources</loc></url>
   <url><loc>https://drawcommons.org/en/home</loc></url>
   <url><loc>https://drawcommons.org/en/browse</loc></url>
+  <url><loc>https://drawcommons.org/en/closed</loc></url>
   <url><loc>https://drawcommons.org/en/tasks</loc></url>
   <url><loc>https://drawcommons.org/en/ledger</loc></url>
   <url><loc>https://drawcommons.org/en/verify</loc></url>

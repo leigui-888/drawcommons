@@ -26,6 +26,7 @@
   .dcard.pub { background: rgba(90, 169, 240, .12); border-color: #2B6DA8; }
   .dcard.browse { background: rgba(240, 153, 123, .16); border-color: #9A5F3C; }
   .dcard.taken { background: rgba(125, 212, 138, .12); border-color: #35603C; }
+  .dcard.done { background: rgba(134, 154, 176, .12); border-color: #3A4757; }
   footer { border-top: 1px solid #1A2635; margin-top: 28px; padding: 14px 0 6px; text-align: center; font-size: 12px; color: #869AB0; }
   footer a { color: #A3B5C9; text-decoration: none; margin: 0 8px; }
 /* ==== DG-UI BEGIN ==== */
@@ -148,6 +149,7 @@ a:hover { color: var(--blue-h); }
 .dcard.pub:hover { border-color: var(--blue); }
 .dcard.browse:hover, .door.hot:hover { border-color: #E8926E; }
 .dcard.taken:hover { border-color: var(--green); }
+.dcard.done:hover { border-color: var(--sub); }
 .dcard b, .door b, .linkcard b { font-size: 15px; font-weight: 500; }
 /* 导航卡右上角那枚「↗」是说明，不是第二个按键：退回成纯文字。 */
 .dcard .go, .door .go, .linkcard .go {
@@ -245,6 +247,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     <a class="dcard pub" href="/post"><b>发布需求</b><span>我需要人帮忙 ↗</span><p>写清需求描述与认领截止，发布后等人认领</p></a>
     <a class="dcard browse" href="/browse"><b>浏览需求</b><span>我来接一条 ↗</span><p>挑一条合适的，进到接受页看清条款再认领</p></a>
     <a class="dcard taken" href="/taken"><b>已接的需求</b><span>我在做的事 ↗</span><p>本机钥匙名下认领的需求，按交付的紧迫程度排</p></a>
+    <a class="dcard done" href="/closed"><b>已完成</b><span>已经结单的 ↗</span><p>受方确认、已经结单的需求；只有流程和结果，不含交付物内容</p></a>
   </div>
 
   <footer><p><a href="/home">回大厅</a>·<a href="mailto:2379731846@qq.com">唯一联系邮箱：2379731846@qq.com</a></p></footer>

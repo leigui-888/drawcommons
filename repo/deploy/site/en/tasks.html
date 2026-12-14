@@ -26,6 +26,7 @@
   .dcard.pub { background: rgba(90, 169, 240, .12); border-color: #2B6DA8; }
   .dcard.browse { background: rgba(240, 153, 123, .16); border-color: #9A5F3C; }
   .dcard.taken { background: rgba(125, 212, 138, .12); border-color: #35603C; }
+  .dcard.done { background: rgba(134, 154, 176, .12); border-color: #3A4757; }
   footer { border-top: 1px solid #1A2635; margin-top: 28px; padding: 14px 0 6px; text-align: center; font-size: 12px; color: #869AB0; }
   footer a { color: #A3B5C9; text-decoration: none; margin: 0 8px; }
 /* ==== DG-UI BEGIN ==== */
@@ -148,6 +149,7 @@ a:hover { color: var(--blue-h); }
 .dcard.pub:hover { border-color: var(--blue); }
 .dcard.browse:hover, .door.hot:hover { border-color: #E8926E; }
 .dcard.taken:hover { border-color: var(--green); }
+.dcard.done:hover { border-color: var(--sub); }
 .dcard b, .door b, .linkcard b { font-size: 15px; font-weight: 500; }
 /* 导航卡右上角那枚「↗」是说明，不是第二个按键：退回成纯文字。 */
 .dcard .go, .door .go, .linkcard .go {
@@ -245,6 +247,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     <a class="dcard pub" href="/en/post"><b>Post a request</b><span>I need a hand ↗</span><p>Describe the need and a claim deadline, then wait to be claimed</p></a>
     <a class="dcard browse" href="/en/browse"><b>Browse requests</b><span>I'll take one ↗</span><p>Pick one, read the terms on the accept page, then claim</p></a>
     <a class="dcard taken" href="/en/taken"><b>Claimed requests</b><span>What I’m doing ↗</span><p>Requests claimed under this browser’s key, most urgent first</p></a>
+    <a class="dcard done" href="/en/closed"><b>Completed</b><span>Already closed ↗</span><p>Requests the receiver confirmed and closed; process and result only, no deliverables</p></a>
   </div>
 
   <footer><p><a href="/en/home">Back to lobby</a>·<a href="mailto:2379731846@qq.com">Only contact address: 2379731846@qq.com</a></p></footer>

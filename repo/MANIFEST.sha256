@@ -2,7 +2,7 @@
 # 生成：cd repo && python ../evidence/regen_repo_manifest.py
 # 校验：sha256sum -c MANIFEST.sha256
 # 口径：git ls-files --cached --others --exclude-standard（与 repo_lint 的 tracked_files 同源）
-# 条目：117
+# 条目：119
 # 重算时点：见本文件的 git 提交时间——日期写进正文，会让清单每天自我失配
 #
 # 本清单只固定字节，不解释内容；条款与规范的含义以各文件正文为准。
@@ -55,11 +55,13 @@ f3f2afdc7b07c41a520e7574d1173c4ff42f000e791173a0359313041ecaa060  deploy/app/leg
 cb289d03b760059e5f6e78b1487e44ffdc28db562c94503013692299b87099ea  deploy/site/apple-touch-icon.png
 353aca6224a7fc81027798b7e7cd5194b9452d7a1618b87497cfef4d5ab1ca3f  deploy/site/browse.html
 808487a92d5e41448f1ee2fe3f2790f66c14cfeaba1b15296211cf5db982a8ca  deploy/site/claim.html
+8c50da1e53e3f2b3645aa798de317388a015df8c79d511a8672d668409537fe3  deploy/site/closed.html
 6fa6aca69b3dd0be8264954626ac9a82095fdfe46cf20c3a9b35037d37a76acb  deploy/site/contributors.html
 b22dc45db3a81135aefbcd1282129e951144ff77993fecc1ae8c1c5def395404  deploy/site/deliver.html
 533d4e0e2f41715fe573b468043c7ac473abe7e5426605fa7ca506e3845f2337  deploy/site/en/agents.html
 7313753fb99aa84712af6adf642c179ac674d66d51fd1ba1137008f6d2601f07  deploy/site/en/browse.html
 5dd8d3dd59d7576314aaae0c4e01e497b89277c005da4ad7e22509275be63bff  deploy/site/en/claim.html
+9a720207c5cc0f3fd0fd37a64d988913eac8397f9f0c0e45f6579931c6555308  deploy/site/en/closed.html
 fe68e5c956d187f014995caa0f386552c5289439e2f1922b49aa6f0dfa24a648  deploy/site/en/contributors.html
 8ebe3621688745ff0e5c25cb7ecae1c54a294e3987a66099b3e363ce233deddc  deploy/site/en/deliver.html
 7b1dff9162d7e2e752e40ea5c941ed02cdb0b3d6b964d0b84a42563c7ee46316  deploy/site/en/feedback.html
@@ -71,7 +73,7 @@ b99c4763b374d136484d947b8dce7b0b97447fcc523e0960a09c04145fcf16a2  deploy/site/en
 4e35510c76fe729618c147d4b44813237471916ee91bc8d021aa6e6904000ad2  deploy/site/en/post.html
 117009756a200d13d1220ad0d087c8870f7540e4ce507323fc249514ad6a8570  deploy/site/en/resources.html
 4dcca0c7e46e9adc0094a23459a01d410a73b33d38213013270d09d8f0267884  deploy/site/en/taken.html
-18fbebc8e738aee0b632e64e0514ccb18ea8494b97b0425d6f9f7bbf838e0835  deploy/site/en/tasks.html
+53846696f742ad3d77043252f48bdc743f4b0a72681f8fa73e2a3178aceb2f34  deploy/site/en/tasks.html
 a471ee979f4b456b3c607da83ecb2d6890592dd6f1ba6acd6093271c94080ae5  deploy/site/en/terms.html
 6909ea51b516efc43b192ee28118e5006a89d5d71070e152b9d6a772ba867c1a  deploy/site/en/verify.html
 e5896160cda99d11e9acbdaae1f9dc9026bc5d30cf2fe6fe626a82ada1e4ca1e  deploy/site/favicon.ico
@@ -85,9 +87,9 @@ fa5c5e017d596e9248e079cb0763d4fb37ec557f9ce2e31a189e81828ebb8706  deploy/site/le
 3ebebfad3b61d839e0d5e2cb9546066a056b18d0b0c714e9982c8c252ed61123  deploy/site/post.html
 becaa961e62de17dd852890f73d37d23bb5c5de01b2671f14dfd9ff0b5373f62  deploy/site/resources.html
 765adf1cb8daae8aaed68284409417a82d03dc17dc706065aadfead4e6db2389  deploy/site/robots.txt
-e08dde4712518812d1d35ff0a93f8fb9ef207164483b8535785f7a6027a68457  deploy/site/sitemap.xml
+bc3882407fb6e5c876e9654892726bd930ccbaae1fd7602eaa09f533d8ef5d95  deploy/site/sitemap.xml
 1fefcd5f7d8a206301d29c0cecf801db2689d0fe6bf7aa669503ec3fd33ddcb5  deploy/site/taken.html
-ae78659dd5ac2b2fa0d3bb2b4dabe5ce55c39ee87bbe215e232e06b05a6b33ef  deploy/site/tasks.html
+46c0f1376c1b58930e40ff34be7d2f1569acb130f5c08aa9c5d97fb37a89880b  deploy/site/tasks.html
 617576e417a625a2bb64377d0a81886fe045a37fbaab6791b450876988d8b1f3  deploy/site/terms.html
 f0dc14df69e2ca9faf8c9cdb8d9aa90bf7dd6cb77e2362cb30e9da623df35745  deploy/site/verify.html
 26c60b399a4f895102e21943c2eafb08148648bd96965d306ab6ae58475d3884  examples/01-verify-chain/README.md
