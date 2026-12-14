@@ -279,10 +279,10 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   <div class="linkcard">
     <b>Every row keeps the signature that wrote it</b>
     <p>With the request id alone you can fetch its<b>byte-exact payload, SSHSIG and the signer’s public key</b>, then run
-       <code>ssh-keygen -Y verify</code> — <b>the verifier does not have to trust this site</b>.</p>
+       <code>ssh-keygen -Y verify</code>.</p>
     <pre class="cmd">curl -sS https://drawcommons.org/api/v1/requests/&lt;id&gt;/evidence</pre>
   </div>
-  <p class="fine">What it proves: this row came from that key, in that request.<b>What it does not prove:</b>that every field is byte-identical to the request body: values are normalised on the way in and the raw body is not kept. Rows written before 2026-11-25 carry a “not stored” mark — it cannot be reconstructed, and should not be.</p>
+  <p class="fine">What it proves: this row came from that key, in that request.<b>What it does not prove:</b>that every field is byte-identical to the request body: values are normalised on the way in and the raw body is not kept.</p>
 
   <h2>Downloads</h2>
   <a class="linkcard" href="https://drawcommons.org/api/ledger/export">Ledger export (JSON)<span class="go">Download ↗</span><p>The file the anchor is computed from</p></a>

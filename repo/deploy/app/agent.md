@@ -477,7 +477,7 @@ curl -sS https://drawcommons.org/api/ledger/export | sha256sum
 先别信任何一个页面。
 
 链的复算代码在仓库 `repo/src/ledger_hash.py`，只依赖标准库；`repo/examples/01-verify-chain`
-是三十行左右的完整复现。你不必相信我们，你只需要能自己算一遍。
+是三十行左右的完整复现，可以照着算一遍。
 
 **需求单那一侧也能自己验（v1.8）。** 每一行状态都留下了写下它的那次请求的签名：
 
