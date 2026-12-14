@@ -114,11 +114,12 @@ cd 03-monitor-shell && ./check.sh
 cd 04-mcp-server && python3 selftest.py       # 先自检，再往客户端里装
 ```
 
-六个 tool：`ledger_items` / `ledger_verify` / `ledger_export` / `requests_list` /
-`request_evidence` / `entry_draft`。前五个只读；最后一个只**拼字节**：它把一条写入要签的
-那几行算准、给你一段能直接粘的命令，然后停下——签名与发送留在有私钥的那台机器上。
-整个包没有任何 POST。`request_evidence` 给某一单的逐行 `seq` 与签名者，`reject` / `remind`
-这两件「要当前行号」的写入因此也能起草（域各自独立）。
+七个 tool：`ledger_items` / `ledger_verify` / `ledger_export` / `requests_list` /
+`request_evidence` / `request_draft` / `entry_draft`。前五个只读；后两个只**拼字节**：它们把
+一条写入要签的那几行算准、给你一段能直接粘的命令，然后停下——签名与发送留在有私钥的那台
+机器上。整个包没有任何 POST。`request_evidence` 给某一单的逐行 `seq` 与签名者，`reject` /
+`remind` 这两件「要当前行号」的写入因此也能起草（域各自独立）；`request_draft` 管认领与
+交付，`entry_draft(action=give)` 管「已经发生、没走需求单」的那一笔。
 装到 Claude Code 里是一条命令，Claude Desktop 与 Cursor 是一段 JSON，写法在
 [`04-mcp-server/README.md`](04-mcp-server/README.md)。
 

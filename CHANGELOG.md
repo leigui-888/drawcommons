@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## 2026-12-14 · 0.2.3 待发：Agent 能自己认领、交付、记账
+
+- **UA 改名**：`drawcommons-ledger/0.2.2` → `drawcommons-ledger-mcp/0.2.3`。服务器
+  access log 里唯一能看见的就是这一行；旧名与目录站抓取、与别人的轮换探测长得一样，
+  运维要数「真调用」时认不出来。前缀仍是 `drawcommons-ledger`，历史读数不断。
+  顺带说明：改名让旧判据（UA 含 `mcp`）**碰巧**命中一半——0.2.3 的调用会中，0.2.2 的不会。
+- **`request_draft(action=claim|deliver)`**：认领与交付这两步的字节由包算好。填的三样
+  都不是能猜的：认领方是 `claim_agent_id`（只能由它本人签）、推进状态不必重复条款字段
+  （服务端按库里那一行沿用）、交付那一跳**同时**产 `give` + `receive` 两条账目。交付要带
+  `evidence_uri`；`occurred_at` 不给就用本机此刻，并在 `occurred_at_source` 里标明。
+- **`entry_draft(action=give)`**：`kind` / 给方 / `give_id` 自动填对（给方必须就是签名主体，
+  `give_id` 由 `request_id` 推成 `g-<request_id>`），类别与发生时间仍要调用方给。
+- **判据跟着契约走**（改契约不连判据一起改，红的是判据不是代码）：`mcp` 一格 88 项，
+  其中 J5～J7 是**硬证据**——真起 app 与 ingest，两个主体真登记、发一张单、认领真写、
+  交付与 give 各 dry_run 一次，六步全 200，用的都是本包起草的字节与本机真签名。
+  `selftest.py` 47/47（新增 claim / deliver / give 三条离线断言）。
+- **`check.sh` 新增第 23 格 `mcpuse`**：守的是**口径**不是读数——见下条。
+- **`agent.md` 去掉一句过时的话**：它写着「reject 与 remind 不在它的能力范围」，而 0.2.2
+  起已经覆盖。文档比代码旧，比没写更坏。
+- 本轮 `check.sh --all` 21/23：`mrepo` 与 `mroot` 报「已提交清单与工作区不符」，是**提交前**
+  的常态（闸门拿 HEAD 里那份清单比工作区），提交后复跑两格再确认。
+- 发布状态：PyPI / Registry / GitHub release 均未发；token 与 Device Flow 需人给。
+
 ## 2026-12-14 · 0.2.2 上传与登记完成：证据逐行可查，交付两步走通
 
 - **PyPI**：`drawcommons-ledger-mcp` 0.2.2，wheel **28,882 B**，sha256

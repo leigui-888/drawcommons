@@ -133,9 +133,9 @@ def main() -> int:
         r = c.call(c.send("tools/list"))
         tools = r.get("tools") or []
         names = [t.get("name") for t in tools]
-        check("六个 tool", names == ["ledger_items", "ledger_verify", "ledger_export",
-                                     "requests_list", "request_evidence", "entry_draft"],
-              ", ".join(names))
+        check("七个 tool", names == ["ledger_items", "ledger_verify", "ledger_export",
+                                     "requests_list", "request_evidence", "request_draft",
+                                     "entry_draft"], ", ".join(names))
         check("每个都有 object 型 inputSchema", all(
             (t.get("inputSchema") or {}).get("type") == "object" for t in tools))
         check("每个都标了 readOnlyHint（含 entry_draft：它只拼字节，不发）", all(
@@ -327,6 +327,47 @@ def main() -> int:
                       for r in (sc.get("rows") or [])), str(sc)[:90])
     finally:
         server.get_json = orig_get
+
+    print("\nrequest_draft（认领 / 交付）与 action=give：名字与字节")
+    out = server.tool_request_draft({"action": "claim", "party": "pt_selftest",
+                                     "request_id": "rq_abcdefgh"})
+    sc = out.get("structuredContent") or {}
+    try:
+        body = json.loads(sc.get("body_text") or "{}")
+    except ValueError:
+        body = {}
+    check("claim：state=claimed，且只带三个字段（条款不必重复）",
+          sc.get("request_state") == "claimed"
+          and sorted(body) == ["claim_agent_id", "request_id", "state"], str(body))
+    check("claim：载荷第 2/3 行 = POST / /api/v1/request",
+          (sc.get("payload") or "").split("\n")[1:3] == ["POST", "/api/v1/request"],
+          str((sc.get("payload") or "").split("\n")[1:3]))
+    out = server.tool_request_draft({"action": "deliver", "party": "pt_selftest",
+                                     "request_id": "rq_abcdefgh",
+                                     "evidence_uri": "ipfs://bafyselftest"})
+    sc = out.get("structuredContent") or {}
+    check("deliver：缺 occurred_at 时用本机此刻，并在结果里标明来源",
+          sc.get("occurred_at_source") == "本机此刻（默认）"
+          and '"state":"delivered"' in (sc.get("body_text") or "").replace(" ", ""),
+          str(sc.get("occurred_at_source")))
+    try:
+        server.tool_request_draft({"action": "deliver", "party": "pt_selftest",
+                                   "request_id": "rq_abcdefgh"})
+        check("deliver 缺 evidence_uri 报参数错", False, "没抛")
+    except server.RpcError as exc:
+        check("deliver 缺 evidence_uri 报参数错（不猜凭据地址）", exc.code == -32602)
+    out = server.tool_entry_draft({"action": "give", "party": "pt_selftest",
+                                   "request_id": "rq_abcdefgh",
+                                   "to_agent_id": "pt_peer", "category": "review",
+                                   "occurred_at": "2026-12-14T00:00:00Z"})
+    sc = out.get("structuredContent") or {}
+    try:
+        body = json.loads(sc.get("body_text") or "{}")
+    except ValueError:
+        body = {}
+    check("action=give：kind / from_agent_id / give_id 三样自动填对",
+          body.get("kind") == "give" and body.get("from_agent_id") == "pt_selftest"
+          and body.get("give_id") == "g-rq_abcdefgh", str(body))
 
     print(f"\n{len(PASS)} 通过 / {len(FAIL)} 失败")
     if FAIL:

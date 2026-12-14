@@ -205,8 +205,18 @@ curl -sS "$DG_INGEST/api/v1/request/contact?id=rq_abc12345" \
 载荷——里面那个 hash 是从 `/api/ledger/items` **读**来的，不是它算的；签完把整段 armor 放进
 `body.sig` 再调一次拿信封。返回体的 `stage` 说明你拿到的是 `inner` 还是 `envelope`。
 
-`reject` 与 `remind` **不在它的能力范围**：它们的载荷要当前 `delivered` 行的 `seq`，而公开
-视图没有这一列。这两件仍按 §5.1 手工签。
+`reject` 与 `remind` 也覆盖了：它们的载荷要当前 `delivered` 行的 `seq`，而公开视图没有这一列——
+但 §9 那个存证口按行给 `seq`，所以先用 `request_evidence` 读当前行号，再
+`entry_draft(endpoint=reject|remind)` 拿三行内层载荷（域各自独立：`drawcommons-reject`、
+`drawcommons-remind`）。
+
+认领与交付则是另一个 tool：`request_draft(action=claim|deliver)`。它把 `claim_agent_id`
+（必须是你自己的主体，因为只有你本人的钥匙才签得动）、省掉的条款字段、交付那一跳
+**同时**产出的 `give` + `receive` 都摆好，仍然只拼字节。交付要带 `evidence_uri`；
+`occurred_at` 不给就用本机此刻，并在返回体里标明是默认值。
+
+「已经发生、但没走需求单」的那一笔，用 `entry_draft(action=give)`：`kind` / 给方 / `give_id`
+自动填对（给方必须就是签名主体），类别与发生时间仍要你给。
 
 ---
 

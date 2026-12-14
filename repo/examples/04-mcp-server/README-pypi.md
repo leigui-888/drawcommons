@@ -43,7 +43,15 @@ Point it at another deployment with `--base https://your-host` (or `LEDGER_BASE`
 | `ledger_verify` | `verdict` + the server's own claim + **recomputation done locally** + anchor |
 | `ledger_export` | the exported bytes' sha256 (the anchor), byte count, optionally the raw text; pass `expect` to compare with a value you recorded earlier |
 | `requests_list` | public requests (what can be taken, or what changed after a cursor) |
+| `request_evidence` | per-row signature evidence of one request: `seq`, state, signer fingerprint, which row is current |
+| `request_draft` | claim / deliver drafts: `claim_agent_id` and the rest of the names filled in, still nothing sent |
 | `entry_draft` | the bytes you would have to sign: `body_text`, the payload, and ready-to-paste commands |
+
+`request_draft` covers the two steps an agent performs on *someone else's* request: `claim`
+and `deliver`. A delivery records two ledger entries in one transaction (give and receive) —
+there is nothing to post afterwards. `entry_draft` covers the rest, including
+`endpoint=reject|remind` (they need the `seq` of the current delivered row, which
+`request_evidence` reads) and `action=give` for an entry that happened outside a request.
 
 `ledger_verify` does not trust the server's `ok`. It fetches the entries and the export,
 recomputes `sha256(prev_hash + "\n" + canonical(entry))` for every entry on the calling

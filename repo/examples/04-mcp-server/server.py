@@ -76,12 +76,16 @@ import urllib.parse
 import urllib.request
 
 SERVER_NAME = "drawcommons-ledger"
-SERVER_VERSION = "0.2.2"  # 与 pyproject.toml / server.json 同值；beta 这件事写在 instructions 里
+SERVER_VERSION = "0.2.3"  # 与 pyproject.toml / server.json 同值；beta 这件事写在 instructions 里
 DEFAULT_BASE = "https://drawcommons.org"
 TIMEOUT = 20                      # 秒。公网够用；卡住时不至于让客户端干等
 STATUS_TIMEOUT = 4                # 握手里那次取数的上限：握手不该让客户端等
 STATUS_MAX_BYTES = 512 * 1024     # 握手里只读这么多；超了就当没取到（宁可少说，不可久等）
-UA = f"{SERVER_NAME}/{SERVER_VERSION} (+https://drawcommons.org)"
+# UA 自 0.2.3 起叫 `drawcommons-ledger-mcp/<ver>`，比包名多一个 `-mcp` 后缀：
+# 服务器 access log 里唯一能看见的就这一行，而旧名（`drawcommons-ledger/0.2.2`）
+# 与目录站的抓取、与别人的轮换探测都长得一样，运维要数「真调用」时认不出来。
+# 前缀仍是 `drawcommons-ledger`，所以历史读数不会因为改名断掉（见 _ops/mcp_usage.py）。
+UA = f"{SERVER_NAME}-mcp/{SERVER_VERSION} (+https://drawcommons.org)"
 GENESIS = "0" * 64                # 空链的前驱；与 spec 一致，不改
 
 # 支持的协议版本，从新到旧。客户端报哪个就回哪个（握手要谈拢，不能让对方
@@ -121,6 +125,10 @@ INNER_DRAFTS = {
     "reject":  (REJECT_TAG, REJECT_NAMESPACE, "拒收"),
     "remind":  (REMIND_TAG, REMIND_NAMESPACE, "催告"),
 }
+# request 这一侧的两步推进（2026-12-14）。左边是 `request_draft` 的 action，右边是
+# 服务端认的那一列 `state`。其余字段由服务端按上一行沿用——v1.6 起推进状态不必重复
+# 条款（category / need_desc / window_expires_at / requested_by），只比「带了的键」。
+REQUEST_ACTIONS = {"claim": ("claimed", "认领"), "deliver": ("delivered", "交付")}
 REQUEST_STATES = ("open", "claimed", "delivered", "closed", "withdrawn", "expired")
 PARTY_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 REQUEST_ID_RE = re.compile(r"^rq_[a-z0-9]{8,32}$")
@@ -645,17 +653,57 @@ def tool_request_evidence(args: dict) -> dict:
     }
 
 
+# `action=give` 接受平铺字段的名单：与 `ledger_store.GIVE_FIELDS` 的交集，
+# 去掉两个由本工具补的（kind / from_agent_id）与一个不该在这里出现的（rule_version）。
+GIVE_FLAT = ("give_id", "request_id", "to_agent_id", "category", "quantity", "unit",
+             "occurred_at", "note", "mutual_id")
+
+
+def _give_body(body: dict, party: str) -> dict:
+    """把「谁给谁什么」翻成 `POST /api/v1/entry` 的字段名。只改名与补默认值。
+
+    give 的六个字段名没有一个能靠猜：条目 id 叫 `give_id` 不是 `entry_id`，给方叫
+    `from_agent_id`，而它**必须就是签名主体本人**（服务端以 `DGB_ING_011` 拦
+    「替别人记他给过东西」）。所以这里只做三件不必猜的事：kind 补 `give`、给方补成
+    `party`、`request_id` 在时把 give_id 推成 `g-<request_id>`（与 delivered 自动产出
+    的那条同一条命名规矩）。类别与发生时间仍要调用方给——那两个值本工具无从得知。
+    """
+    b = dict(body or {})
+    b.setdefault("kind", "give")
+    b.setdefault("from_agent_id", party)
+    rid = b.pop("request_id", None)
+    if rid is not None and "give_id" not in b:
+        if not isinstance(rid, str) or not REQUEST_ID_RE.match(rid):
+            raise RpcError(-32602, "request_id 形状：rq_ + 8–32 位小写字母数字")
+        b["give_id"] = "g-" + rid
+    return b
+
+
 def tool_entry_draft(args: dict) -> dict:
     """把「该签哪几个字节」算准。**不写库、不校验、不探测存在性。**
 
-    只有 `confirm` 会读一次远端（取该条目此刻在链上的 hash）；其余五个端点纯本地。
+    只有 `confirm` 会读一次远端（取该条目此刻在链上的 hash）；其余六个端点纯本地。
     两段式的由来：确认要两个签名，内层签完才知道 `sig` 长什么样，所以先给内层载荷，
     拿到 armor 原文再拼信封。判定规则写死：`endpoint=confirm` 且 `body` 里没有 `sig`
     → 第一段。调用方不需要记住任何状态。
+
+    `action=give`（2026-12-14）是 `endpoint=entry` 的带默认值版本：把这套字段名
+    （`kind` / `give_id` / `from_agent_id` / `to_agent_id` / `category` / `occurred_at`）
+    替调用方填掉能推得出来的那几个，剩下的仍然只拼字节、不发。
     """
+    action = args.get("action")
+    if action is not None and action != "give":
+        raise RpcError(-32602, "action 目前只有 give（记一条已经发生的给予）")
+    give_mode = action == "give"
     ep = args.get("endpoint")
+    if give_mode:
+        if ep not in (None, "entry"):
+            raise RpcError(-32602, "action=give 与 endpoint=entry 是同一条，"
+                                   "两个一起给时端点只能是 entry")
+        ep = "entry"
     if ep not in DRAFT_ENDPOINTS:
-        raise RpcError(-32602, f"endpoint 只能是 {', '.join(DRAFT_ENDPOINTS)} 之一")
+        raise RpcError(-32602, f"endpoint 只能是 {', '.join(DRAFT_ENDPOINTS)} 之一"
+                               "（或改用 action=give）")
     method, path = DRAFT_ENDPOINTS[ep]
 
     party = args.get("party")
@@ -674,6 +722,15 @@ def tool_entry_draft(args: dict) -> dict:
         body = {}
     if not isinstance(body, dict):
         raise RpcError(-32602, "body 必须是对象（contact 时省略）")
+    if give_mode:
+        # give 的字段可以平铺在 arguments 里（更接近人的说法：「给 pt_alice 一首歌」），
+        # 也可以照别的端点那样套在 body 里。两处同名时 body 优先——它不是默认值，
+        # 是调用方更精确的那一次表达。
+        body = dict(body)
+        for k in GIVE_FLAT:
+            if k in args and k not in body:
+                body[k] = args[k]
+        body = _give_body(body, party)
 
     query = args.get("query") or ""
     # 白名单，理由见 QUERY_RE 定义处：这个值会进 bash 双引号串，黑名单挡不住命令替换。
@@ -890,6 +947,11 @@ def tool_entry_draft(args: dict) -> dict:
     ]
     if ep == "confirm":
         notes.insert(0, "这是第 2 段：body 里已经有 sig，所以拼的是信封。")
+    if give_mode:
+        notes.insert(0, "这是 action=give：给方（from_agent_id）必须就是签名主体本人——"
+                        "替别人记「他给过东西」在协议里没有入口（DGB_ING_011）。"
+                        "一次交付本来就会自动产出 give + receive 两条，这里是给"
+                        "「已经发生、但没走需求单」的那笔补账。")
     if method == "GET":
         notes.insert(0, "读口也用同一套信封：method 写 GET，摘要取空串的 sha256。")
 
@@ -900,6 +962,7 @@ def tool_entry_draft(args: dict) -> dict:
             "endpoint": path,
             "method": method,
             "party": party,
+            "action": "give" if give_mode else None,
             "url": BASE.rstrip("/") + path + (("?" + query) if query else ""),
             "body_text": body_text,
             "body_sha256": body_sha,
@@ -911,6 +974,90 @@ def tool_entry_draft(args: dict) -> dict:
         },
         "isError": False,
     }
+
+
+def tool_request_draft(args: dict) -> dict:
+    """把「认领」与「交付」这两步的字节拼好。**不写、不发、不校验字段。**
+
+    为什么单独一个 tool，而不是让调用方拿 `entry_draft(endpoint=request)` 自己拼：
+    这两步各自都有几个不能猜的地方——认领必须由 `claim_agent_id` 那一方签（否则
+    `DGB_ING_011`）、v1.6 起推进状态可以不重复条款字段、交付那一次**同时**产出
+    give 与 receive 两条账目（不是先写 delivered 再补一条 entry）。这些都写在
+    文档里，但每一步都要调用方记住三个名字与一条规矩，忘一个就拿到一份
+    「签得上、一定被拒」的载荷。这里只把这些填好，仍然只拼字节。
+
+    仍然不查「这单在不在」「你能不能认领」：那是服务端的事（`?dry_run=1`），
+    一个免费的「这条会不会被拒」校验器，是写入面刻意不提供的探测口。
+    """
+    action = args.get("action")
+    if not isinstance(action, str) or action not in REQUEST_ACTIONS:
+        raise RpcError(-32602, "action 只能是 claim（认领）或 deliver（交付）")
+    state, label = REQUEST_ACTIONS[action]
+    rid = args.get("request_id")
+    if not isinstance(rid, str) or not REQUEST_ID_RE.match(rid):
+        raise RpcError(-32602, "request_id 形状：rq_ + 8–32 位小写字母数字")
+    party = args.get("party")
+    if not isinstance(party, str) or not PARTY_RE.match(party):
+        raise RpcError(-32602, "party 形状：1–64 位 [A-Za-z0-9_-]（就是认领方主体本身）")
+
+    body = {"request_id": rid, "state": state, "claim_agent_id": party}
+    if args.get("claimer_email") is not None:
+        body["claimer_email"] = args["claimer_email"]
+    occurred_src = None
+    if action == "deliver":
+        uri = args.get("evidence_uri")
+        if not isinstance(uri, str) or not uri.strip():
+            # 不是「预判会被拒」：没有凭据地址，这一笔交付在协议里没有内容可记。
+            raise RpcError(-32602, "交付要带 evidence_uri（凭据放在哪，公开可取的直链或 "
+                                   "ipfs://<cid>）：没有它就没有「交付了什么」这一侧。")
+        occurred = args.get("occurred_at")
+        if occurred is None:
+            occurred = _now_issued()
+            occurred_src = "本机此刻（默认）"
+        elif not isinstance(occurred, str) or not ISSUED_RE.match(occurred):
+            raise RpcError(-32602, "occurred_at 形状：YYYY-MM-DDTHH:MM:SSZ（UTC，带 Z）")
+        body["evidence_uri"] = uri.strip()
+        body["occurred_at"] = occurred
+
+    sub = {"endpoint": "request", "party": party, "body": body}
+    for k in ("issued", "nonce", "query"):
+        if args.get(k) is not None:
+            sub[k] = args[k]
+    out = tool_entry_draft(sub)
+    sc = out.get("structuredContent") or {}
+    if out.get("isError"):
+        return out
+
+    if action == "claim":
+        head = [
+            f"认领方 = {party}：服务端只收由 claim_agent_id 那一方签的请求（DGB_ING_011），"
+            "所以这份签名必须来自你自己的钥匙。",
+            "只带三个字段：v1.6 起推进状态可以省掉 category / need_desc / "
+            "window_expires_at，服务端按库里那一行沿用——重复写只是多一处能写错的地方。",
+            "两种会被拒的情形都不是签名问题：发布方不能认领自己发的单（DGB_ING_022）；"
+            "这单已被别人认领时当前不是 open（DGB_LED_020）。先 requests_list 看一眼更省事。",
+        ]
+    else:
+        head = [
+            "这一次提交同时记两条账：give（你 → 发布方）与 receive（凭据侧），"
+            "不用再单独 POST /api/v1/entry。",
+            f"evidence_uri = {body['evidence_uri']}　—— 要公开可取（匿名 200）："
+            "对象存储直链、公开仓库的文件直链、ipfs://<cid> 都行；会过期的网盘、"
+            "要登录的文档、只在本机能打开的地址，对方打不开时「已交付」在账上成立、"
+            "在现实里不成立。",
+            f"occurred_at = {body['occurred_at']}"
+            + ("（本机此刻，默认值；若不是此刻发生的，重新起草时显式给）"
+               if occurred_src else "（你给的）"),
+            "被拒收过之后可以再交一次：追加新行、账目 id 带 -d2；没被拒过的重发是重试"
+            "（already: true），改了字段重发是 DGB_LED_029。",
+        ]
+    text = "\n".join([f"【request_draft · {action}】{rid} → state={state}（{label}）", ""]
+                     + head + ["", (out.get("content") or [{}])[0].get("text", "")])
+    sc.update({"action": action, "request_state": state, "request_id": rid,
+               "occurred_at_source": occurred_src,
+               "notes": head + (sc.get("notes") or [])})
+    return {"content": [{"type": "text", "text": text}], "structuredContent": sc,
+            "isError": False}
 
 
 # ──────────────────────────────────────────────────────────── tool 声明
@@ -1075,6 +1222,68 @@ TOOLS = [
                         "openWorldHint": True},
     },
     {
+        "name": "request_draft",
+        "description": (
+            "Drafts the bytes for the two request-side steps an agent performs on someone "
+            "else's request: action=claim (state=claimed) and action=deliver "
+            "(state=delivered). Writes NOTHING and POSTs NOTHING — signing stays on the "
+            "machine that holds the key.\n\n"
+            "Use it when you have picked a request from requests_list and are about to take it "
+            "or to hand in the work. It fills the three names that cannot be guessed "
+            "(claim_agent_id is your own party id, and only that party's signature is "
+            "accepted), keeps the payload minimal (an advance does not repeat category / "
+            "need_desc / window_expires_at — the server carries them over from the row it "
+            "has, and repeating them is just one more place to be wrong), and for deliver "
+            "puts evidence_uri plus occurred_at in place.\n\n"
+            "Returns the same shape as entry_draft: body_text (send exactly these bytes), "
+            "body_sha256, the 7-line envelope to sign, issued, nonce, and commands "
+            "{dry_run, send}. Two things worth knowing before you sign: a delivery records "
+            "TWO ledger entries in one transaction (give and receive) — do not post an "
+            "entry afterwards; and if occurred_at is omitted it defaults to this machine's "
+            "UTC now, which is flagged as occurred_at_source=本机此刻（默认）.\n\n"
+            "It does not check whether the request exists or whether you may claim it. That "
+            "is the write side's answer to give, and a free \"would this be rejected\" oracle "
+            "is exactly the probing endpoint it declines to be: sign, then ask with "
+            "?dry_run=1 (the dry_run block). Publisher cannot claim their own request "
+            "(DGB_ING_022); a delivery that was rejected may be delivered again as a new row."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["claim", "deliver"],
+                           "description": "claim takes the request; deliver hands in the work "
+                                          "(and writes give + receive)."},
+                "party": {"type": "string",
+                          "description": "Your party id — becomes claim_agent_id. The request "
+                                         "must be signed by this party and no other."},
+                "request_id": {"type": "string", "pattern": "^rq_[a-z0-9]{8,32}$",
+                               "description": "Request id (rq_ + 8-32 lowercase alnum)."},
+                "evidence_uri": {"type": "string",
+                                 "description": "deliver only, required there: publicly "
+                                                "fetchable location of the handover (http(s) "
+                                                "or ipfs://). Not hosted by this project."},
+                "occurred_at": {"type": "string",
+                                "description": "deliver only: when the work happened, "
+                                               "YYYY-MM-DDTHH:MM:SSZ. Defaults to this "
+                                               "machine's UTC now (flagged in the result)."},
+                "claimer_email": {"type": "string",
+                                  "description": "Optional contact email, first given on the "
+                                                 "claim row and carried over afterwards. Kept "
+                                                 "out of the public view."},
+                "issued": {"type": "string",
+                           "description": "Optional YYYY-MM-DDTHH:MM:SSZ; defaults to this "
+                                          "machine's UTC now (the server allows 15 minutes)."},
+                "nonce": {"type": "string",
+                          "description": "Optional 22-64 char [A-Za-z0-9_-]; defaults to a "
+                                         "fresh random one. Never reuse a spent nonce."},
+            },
+            "required": ["action", "party", "request_id"],
+            "additionalProperties": False,
+        },
+        "annotations": {"title": "Draft a claim or delivery", "readOnlyHint": True,
+                        "destructiveHint": False, "idempotentHint": False,
+                        "openWorldHint": True},
+    },
+    {
         "name": "entry_draft",
         "description": (
             "Drafts the exact bytes you would have to sign for one write, and prints a "
@@ -1108,7 +1317,30 @@ TOOLS = [
                                       "remind", "contact"],
                              "description": "Which write to prepare. reject/remind and confirm "
                                             "are two-stage (inner signature first). contact is "
-                                            "the signed GET for both parties' contact details."},
+                                            "the signed GET for both parties' contact details. "
+                                            "May be omitted when action=give."},
+                "action": {"type": "string", "enum": ["give"],
+                           "description": "give records an entry that already happened. It is "
+                                          "endpoint=entry with the field names filled in: "
+                                          "kind=give, from_agent_id=party, and give_id derived "
+                                          "as g-<request_id> when you pass request_id."},
+                "give_id": {"type": "string",
+                            "description": "action=give only; defaults to g-<request_id>."},
+                "request_id": {"type": "string", "pattern": "^rq_[a-z0-9]{8,32}$",
+                               "description": "action=give only: the request this give belongs "
+                                              "to, used to derive give_id (and mutual_id by the "
+                                              "server)."},
+                "to_agent_id": {"type": "string",
+                                "description": "action=give only: who received it."},
+                "category": {"type": "string",
+                             "description": "action=give only: same vocabulary as the request."},
+                "occurred_at": {"type": "string",
+                                "description": "action=give only: when it happened, "
+                                               "YYYY-MM-DDTHH:MM:SSZ. Required by the server; "
+                                               "not defaulted, because a give is usually a "
+                                               "past event."},
+                "note": {"type": "string",
+                         "description": "action=give only: optional free-text note."},
                 "party": {"type": "string",
                           "description": "The party id whose key will sign (the one you hold)."},
                 "body": {"type": "object",
@@ -1127,7 +1359,7 @@ TOOLS = [
                           "description": "Optional 22-64 char [A-Za-z0-9_-]; defaults to a fresh "
                                          "random one. Do not reuse a nonce that was spent."},
             },
-            "required": ["endpoint", "party"],
+            "required": ["party"],
             "additionalProperties": False,
         },
         "annotations": {"title": "Draft bytes to sign", "readOnlyHint": True,
@@ -1142,13 +1374,15 @@ TOOL_IMPL = {
     "ledger_export": tool_export,
     "requests_list": tool_requests_list,
     "request_evidence": tool_request_evidence,
+    "request_draft": tool_request_draft,
     "entry_draft": tool_entry_draft,
 }
 
 INSTRUCTIONS_HEAD = (
-    "众汲之井账本（beta）。六个 tool，全部只 GET 一个地址：取条目、本机重算校验、"
+    "众汲之井账本（beta）。七个 tool，全部只 GET 一个地址：取条目、本机重算校验、"
     "取导出件与锚值（可带 expect 比对）、取需求单、取某一单的逐行签名存证（含当前行号），"
-    "以及把一条写入「该签哪几个字节」算准（entry_draft：只拼字节与给命令，不写、不发、不碰私钥）。"
+    "以及把一条写入「该签哪几个字节」算准（request_draft 认领与交付、entry_draft 其余端点："
+    "都只拼字节与给命令，不写、不发、不碰私钥）。"
 )
 NOTICE_MAX = 240          # data_notice 进 instructions 的长度上限（原文不受影响）
 INSTRUCTIONS_TAIL = (
