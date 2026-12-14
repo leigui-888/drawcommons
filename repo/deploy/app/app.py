@@ -2317,10 +2317,10 @@ def render_requests(state: str | None = None, note: str = "", lang: str = "zh") 
 <p class="plain">一单一条状态行，历史只追加（<code>seq</code> 递增），不改写。列表只显示
    <b>当前状态</b>，最多最近 50 条；已结 / 已撤回 / 已过期的单子 90 天后从列表隐藏，
    <code>/r/&lt;id&gt;</code> 永久可读。</p>
-<p class="plain">每一条都来自提交时签名的请求。<b>签名证据在服务端，可以逐条取走自己验</b>：
+<p class="plain">每一条都来自提交时签名的请求。<b>签名证据在服务端，可以逐条取走</b>：
    <code>/api/v1/requests/&lt;id&gt;/evidence</code> 给出那次请求的<b>逐字载荷、SSHSIG 原文、
-   签名者公钥</b>，照返回体里那条 <code>ssh-keygen -Y verify</code> 命令跑一遍即可，
-   <b>不必信本站</b>（2026-11-25 起才真的存下来，此前的行只有一个「没存」的标记）。</p>
+   签名者公钥</b>；怎么跑，见 <a href="/verify">测试与验证</a>
+   （2026-11-25 起才真的存下来，此前的行只有一个「没存」的标记）。</p>
 <p class="plain">两件事别混：<a href="/ledger">账本</a>那一侧能验的是<b>哈希链</b>；需求单这一侧的
    存证只证明「这一行是那把钥的这次请求写下的」，<b>不证明</b>「每个字段逐字等于请求体」
    ——落库值经过服务端规整，请求体原文不留存。</p>
@@ -2469,7 +2469,7 @@ def render_request_detail(detail: dict) -> bytes:
 <p class="plain"><b>但每一行的签名留下来了</b>（2026-11-25 起）。按行标着「已存证」的，
    去 <a href="/api/v1/requests/{esc(rid)}/evidence">/api/v1/requests/{esc(rid)}/evidence</a>
    能拿到那次请求的<b>逐字载荷、签名与签名者公钥</b>，照返回体里的
-   <code>ssh-keygen -Y verify</code> 命令跑一遍——<b>验的人不必信本站</b>。
+   <code>ssh-keygen -Y verify</code> 命令跑一遍即可。
    标着「服务端派生」的本来就该没有签名（时钟与派生没有钥），
    标着「v1.8 之前」的是当时没存，现在也补不出来。</p>
 <p class="plain"><b>账目是账目。</b>交付生成的两条进链、进锚值，任何人可下载导出件自行复算。
