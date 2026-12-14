@@ -283,6 +283,15 @@ def main() -> int:
                                                      "pubkey": pub_b}))
         T.check("第二个主体登记 → 200", st == 200, f"{st} {r}")
 
+        # 2026-12-14：字符集四处（写入面 / JSON Schema / MCP / 独立验证器）统一为
+        # `[A-Za-z0-9_-]`。此前写入面还收点和冒号，于是同一个标识能不能用取决于
+        # 调用哪个组件——登记得进去、Schema 校验不过、独立验证器拒验（外部审阅指出）。
+        for bad, label in (("pt_bad.dot", "点号"), ("pt_bad:colon", "冒号")):
+            st, r = alice.send("/api/v1/party", jbody({"party_id": bad, "pubkey": pub_a}),
+                               party=bad)
+            T.check(f"party_id 带{label} → 400 DGB_ING_009（四处同一字符集）",
+                    st == 400 and r.get("error") == "DGB_ING_009", f"{st} {r}")
+
         probe_body = jbody({"request_id": "rq_probe001", "state": "open",
                             "category": "compute", "need_desc": "探针",
                             "requested_by": "pt_alice"})
@@ -405,6 +414,50 @@ def main() -> int:
                 "（只拦自己，不拦别人）",
                 st == 200 and after is not None and after[0] == "claimed"
                 and after[1] == "pt_mallory", f"{st} {r} / {after}")
+
+        T.section("4c. 最小字段：推进状态不必复制条款（2026-12-14）")
+        # 规范 §4.2② 写的是「只比带了的键」，即脚本可以只带定位与动作。此前
+        # `op_request` 在读取当前行之前就要求 category / need_desc / requested_by，
+        # 最小载荷认领直接 400 009（外部审阅在真实单子上实测到）。这一节钉住修正后的契约：
+        # 缺的条款从上一行沿用，带了不同值的仍必须 037。
+        with ingest.LIMITER.lock:
+            ingest.LIMITER.hits.clear()
+
+        def _terms(rid):
+            con = sqlite3.connect(db)
+            try:
+                return con.execute(
+                    "SELECT state, claim_agent_id, requested_by, category, need_desc"
+                    " FROM v_request_current WHERE request_id=?", (rid,)).fetchone()
+            finally:
+                con.close()
+
+        mini = {"request_id": "rq_minfield1", "state": "open", "category": "docs",
+                "need_desc": "最小字段用例：认领与交付都不复制条款",
+                "requested_by": "pt_alice"}
+        st, r = alice.send("/api/v1/request", jbody(mini))
+        T.check("（前置）发布完整字段 → 200", st == 200, f"{st} {r}")
+        st, r = mallory.send("/api/v1/request", jbody({
+            "request_id": "rq_minfield1", "state": "claimed",
+            "claim_agent_id": "pt_mallory"}))
+        row = _terms("rq_minfield1")
+        T.check("最小载荷认领（只带 request_id / state / claim_agent_id）→ 200",
+                st == 200, f"{st} {r}")
+        T.check("未提供的条款与 requested_by 从上一行沿用（落库不为空、值不变）",
+                row is not None and row[0] == "claimed" and row[1] == "pt_mallory"
+                and row[2] == "pt_alice" and row[3] == "docs"
+                and row[4] == mini["need_desc"], str(row))
+        st, r = mallory.send("/api/v1/request", jbody({
+            "request_id": "rq_minfield1", "state": "delivered",
+            "claim_agent_id": "pt_mallory", "category": "tampered",
+            "evidence_uri": "https://example.invalid/e.txt", "occurred_at": now_iso()}))
+        T.check("最小载荷夹带不同 category → 422 DGB_LED_037（沿用不等于放行）",
+                st == 422 and r.get("error") == "DGB_LED_037", f"{st} {r}")
+        st, r = mallory.send("/api/v1/request", jbody({
+            "request_id": "rq_minfield1", "state": "delivered",
+            "claim_agent_id": "pt_mallory",
+            "evidence_uri": "https://example.invalid/e.txt", "occurred_at": now_iso()}))
+        T.check("最小载荷交付（不带 category / need_desc）→ 200", st == 200, f"{st} {r}")
 
         T.section("5. 三处共用同一验签实现")
         scan = scan_sites()

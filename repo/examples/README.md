@@ -114,15 +114,34 @@ cd 03-monitor-shell && ./check.sh
 cd 04-mcp-server && python3 selftest.py       # 先自检，再往客户端里装
 ```
 
-五个 tool：`ledger_items` / `ledger_verify` / `ledger_export` / `requests_list` / `entry_draft`。
-最后一个只**拼字节**：它把一条写入要签的那几行算准、给你一段能直接粘的命令，然后停下——
-签名与发送留在有私钥的那台机器上。整个包没有任何 POST。
+六个 tool：`ledger_items` / `ledger_verify` / `ledger_export` / `requests_list` /
+`request_evidence` / `entry_draft`。前五个只读；最后一个只**拼字节**：它把一条写入要签的
+那几行算准、给你一段能直接粘的命令，然后停下——签名与发送留在有私钥的那台机器上。
+整个包没有任何 POST。`request_evidence` 给某一单的逐行 `seq` 与签名者，`reject` / `remind`
+这两件「要当前行号」的写入因此也能起草（域各自独立）。
 装到 Claude Code 里是一条命令，Claude Desktop 与 Cursor 是一段 JSON，写法在
 [`04-mcp-server/README.md`](04-mcp-server/README.md)。
 
 它跟"把接口包一层"的区别只有一处，但那一处是关键：`ledger_verify` **不采信服务端的
 `ok`**，它自己拉数据、在本机重算哈希链与锚值，再把两边摆在一起。服务端说通、本机算出
 断链时，它报断链。
+
+---
+
+---
+
+## 附：把一单走完（示例 5，写入侧）
+
+```bash
+cd 05-request-loop && bash run-local.sh
+```
+
+前四个示例都在读这一侧。这一件补写入侧：**发布 → 认领 → 交付 → 确认 → 关单**，
+两个密钥各签各的，跑在**本地临时库**上（公共账本 append-only，演练数据撤不回，
+所以脚本默认只连 127.0.0.1）。它不 import 服务端任何模块——要证明的正是「照公开文档
+能不能走完」。认领与交付都用**最小字段**，顺带演示了条款沿用上一行这条规则。
+
+见 [`05-request-loop/README.md`](05-request-loop/README.md)。
 
 ---
 

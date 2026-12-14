@@ -133,8 +133,8 @@ def main() -> int:
         r = c.call(c.send("tools/list"))
         tools = r.get("tools") or []
         names = [t.get("name") for t in tools]
-        check("五个 tool", names == ["ledger_items", "ledger_verify", "ledger_export",
-                                     "requests_list", "entry_draft"],
+        check("六个 tool", names == ["ledger_items", "ledger_verify", "ledger_export",
+                                     "requests_list", "request_evidence", "entry_draft"],
               ", ".join(names))
         check("每个都有 object 型 inputSchema", all(
             (t.get("inputSchema") or {}).get("type") == "object" for t in tools))
@@ -210,6 +210,47 @@ def main() -> int:
               (sc.get("count") == 0 and sc.get("next_cursor") is None),
               str(sc.get("next_cursor")))
 
+        print("\nrequest_evidence（按行给 seq，不复制载荷）")
+        rid = ((sc.get("items") or [{}])[0]).get("request_id")
+        check("requests_list 给了可用来验证据口的单号", isinstance(rid, str), str(rid))
+        if isinstance(rid, str):
+            r = c.call(c.send("tools/call", {"name": "request_evidence",
+                                             "arguments": {"request_id": rid}}))
+            ev = r.get("structuredContent") or {}
+            check("不是错误", r.get("isError") is False, str(ev.get("error"))[:60])
+            check("每行都带 seq 与 state",
+                  bool(ev.get("rows")) and all(
+                      isinstance(x.get("seq"), int) and x.get("state")
+                      for x in (ev.get("rows") or [])),
+                  str((ev.get("rows") or [])[:1]))
+            check("不给载荷与 armor 原文（工具不做第二个证据源）",
+                  all("payload" not in x and "sig" not in x
+                      for x in (ev.get("rows") or [])))
+            check("current_delivered_seq 只在最新一行是 delivered 时非空",
+                  (ev.get("current_delivered_seq") is None)
+                  == (((ev.get("current") or {}).get("state")) != "delivered"),
+                  str(ev.get("current")))
+
+            print("\nentry_draft 的 reject 第一段（行号来自证据口，不猜）")
+            r = c.call(c.send("tools/call", {"name": "entry_draft", "arguments": {
+                "endpoint": "reject", "party": "pt_selftest",
+                "body": {"request_id": rid}}}))
+            sc2 = r.get("structuredContent") or {}
+            if ev.get("current_delivered_seq") is None:
+                txt = ((r.get("content") or [{}])[0]).get("text") or ""
+                check("当前不是 delivered → 明确报错，不换一个行号",
+                      r.get("isError") is True and "delivered" in txt, txt[:60])
+            else:
+                seq = ev["current_delivered_seq"]
+                check("第一段给了 stage=inner", sc2.get("stage") == "inner",
+                      str(sc2.get("error"))[:60])
+                check("载荷三行 = reject 标签 / 单号 / seq",
+                      sc2.get("payload") == f"drawcommons-reject-v1\n{rid}\n{seq}\n",
+                      repr(sc2.get("payload")))
+                check("签名命令用 reject 域（不是 ingest / confirm）",
+                      "drawcommons-reject" in
+                      (((sc2.get("commands") or {}).get("sign")) or ""))
+
         print("\nentry_draft（只拼字节，一个字节都不发）")
         body = {"request_id": "rq_selftest01", "state": "open", "category": "review",
                 "need_desc": "自检用，不会发出去", "requested_by": "pt_selftest"}
@@ -246,6 +287,46 @@ def main() -> int:
         return 2 if isinstance(exc, (TimeoutError, OSError)) else 1
     finally:
         c.close()
+
+    print("\nentry_draft 的 reject / remind 第一段（离线：喂一份 delivered 存证）")
+    # 线上不一定有一张正在交付中的单，正路（取到 seq、拼三行载荷）不能靠运气验。
+    # 直接替换 get_json，喂一份两行存证：最新一行是 delivered / seq=2。
+    fake = {"rows": [
+        {"seq": 1, "state": "open", "evidence": "http",
+         "signed": {"signer": "pt_a"}, "key_fp": "SHA256:x", "ref": None,
+         "created_at": "2026-12-01T00:00:00Z", "why": None},
+        {"seq": 2, "state": "delivered", "evidence": "http",
+         "signed": {"signer": "pt_b"}, "key_fp": "SHA256:y", "ref": None,
+         "created_at": "2026-12-02T00:00:00Z", "why": None},
+    ]}
+    orig_get = server.get_json
+    server.get_json = lambda path: fake
+    try:
+        out = server.tool_entry_draft({"endpoint": "reject", "party": "pt_selftest",
+                                       "body": {"request_id": "rq_abcdefgh"}})
+        sc = out.get("structuredContent") or {}
+        check("reject 第一段：stage=inner，seq 取最新 delivered 行",
+              sc.get("stage") == "inner" and sc.get("seq") == 2, str(sc)[:80])
+        check("reject 载荷逐字节（标签 / 单号 / seq）",
+              sc.get("payload") == "drawcommons-reject-v1\nrq_abcdefgh\n2\n",
+              repr(sc.get("payload")))
+        check("reject 用 drawcommons-reject 域",
+              "drawcommons-reject" in (((sc.get("commands") or {}).get("sign")) or ""))
+        out = server.tool_entry_draft({"endpoint": "remind", "party": "pt_selftest",
+                                       "body": {"request_id": "rq_abcdefgh"}})
+        sc = out.get("structuredContent") or {}
+        check("remind 载荷与域各自独立（不共用 reject 的）",
+              sc.get("payload") == "drawcommons-remind-v1\nrq_abcdefgh\n2\n"
+              and "drawcommons-remind" in (((sc.get("commands") or {}).get("sign")) or ""),
+              repr(sc.get("payload")))
+        out = server.tool_request_evidence({"request_id": "rq_abcdefgh"})
+        sc = out.get("structuredContent") or {}
+        check("request_evidence：current_delivered_seq=2，行里不带载荷/armor",
+              sc.get("current_delivered_seq") == 2
+              and all("payload" not in r and "sig" not in r
+                      for r in (sc.get("rows") or [])), str(sc)[:90])
+    finally:
+        server.get_json = orig_get
 
     print(f"\n{len(PASS)} 通过 / {len(FAIL)} 失败")
     if FAIL:

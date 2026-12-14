@@ -79,7 +79,7 @@ def delegation_open(now: str | None = None) -> bool:
     `X-DG-Party: a>b` 会拿整串去查公钥，查不到就是 DGB_ING_003。"""
     return (now or ledger_store.utcnow()) >= DELEGATION_EFFECTIVE_AT
 
-PARTY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+PARTY_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 REQUEST_RE = re.compile(r"^rq_[0-9a-z]{8,32}$")
 ENTRY_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
@@ -268,7 +268,7 @@ def op_party(writer, party: str, data: dict, env: dict) -> dict:
     _require(data, "party_id", "pubkey")
     pid = data["party_id"]
     if not PARTY_RE.match(pid):
-        raise ledger_store.WriteError("DGB_ING_009", "party_id 形状：1–64 位 [A-Za-z0-9_.:-]")
+        raise ledger_store.WriteError("DGB_ING_009", "party_id 形状：1–64 位 [A-Za-z0-9_-]")
     if pid != party:
         # 用 A 的签名去登记 B 的公钥，会让「主体」与「持有者」脱钩。这一条必须自己挡，
         # 不靠调用方记得。
@@ -308,7 +308,12 @@ def op_request(writer, party: str, data: dict, env: dict) -> dict:
     _no_extra(data, ("request_id", "state", "category", "need_desc", "window_expires_at",
                      "requested_by", "claim_agent_id", "evidence_uri", "occurred_at", "note",
                      "poster_email", "claimer_email"))
-    _require(data, "request_id", "state", "category", "need_desc", "requested_by")
+    # 只要求定位与动作两项。条款（category / need_desc / window_expires_at / note）
+    # 与 requested_by 在推进状态时可以不重复——沿用库里那一行，见事务里的「最小字段」段。
+    # 曾在这里无条件要求五字段，与 `spec/ingest.md` §4.2② 「只比带了的键」直接冲突：
+    # 脚本按最小载荷认领，会拿到 009「缺少 category, need_desc, requested_by」
+    # （外部审阅 2026-12-13 在真实认领上实测到）。首次发布仍要求三者，见下面 open 分支。
+    _require(data, "request_id", "state")
     # 两格联系方式先规整成 None / 合法串。空串存 NULL——`''` 与「没填」在页面上
     # 是同一件事，存两种值只会让读端多一个分支。
     data = dict(data,
@@ -326,7 +331,9 @@ def op_request(writer, party: str, data: dict, env: dict) -> dict:
     # `open` 分两种，归属不同：第 1 行是「发布」，只能由 requested_by 发；非第 1 行是
     # 「回退」（v1.6），发布方与当前认领方都能提。后者要看库里当前行，所以判定挪进事务。
     if state == "withdrawn":
-        if party != data["requested_by"]:
+        # 最小字段（2026-12-14）：没带 requested_by 时这里无从判归属，留给事务里
+        # 用库里的真值判（同一条规矩，见 open 分支上方的注释）。带了就先按带的拒。
+        if data.get("requested_by") is not None and party != data["requested_by"]:
             raise ledger_store.WriteError(
                 "DGB_ING_011", "withdrawn 只能由发布方（requested_by）提交")
     elif state in ("claimed", "delivered"):
@@ -351,6 +358,13 @@ def op_request(writer, party: str, data: dict, env: dict) -> dict:
     with writer.tx(commit=not env.get("dry_run")) as con:
         writer.spend_nonce(con, env["nonce"], party)
         cur = writer.current_request(con, data["request_id"])
+
+        # withdrawn 的归属：请求体没带 requested_by 时，用库里那一行判（最小字段）。
+        # 带了的那条已在事务外拒过，这里不重复。
+        if (state == "withdrawn" and cur is not None
+                and (cur["requested_by"] or "") != party):
+            raise ledger_store.WriteError(
+                "DGB_ING_011", "withdrawn 只能由发布方（requested_by）提交")
 
         # ── 发布方不能成为自己单子的认领方（2026-11-25）────────────────────
         # 库里其实有一条 `trg_ledger_give_not_self`（`DGB_LED_033`）在管「给方与受方
@@ -393,6 +407,8 @@ def op_request(writer, party: str, data: dict, env: dict) -> dict:
 
         if state == "open":
             if cur is None:
+                # 第 1 行是整张单的源头，没有上一行可沿用：这三样必须在。
+                _require(data, "category", "need_desc", "requested_by")
                 # 第 1 行：发布。用自己的名字发别人的单不是本协议的动作。
                 if party != data["requested_by"]:
                     raise ledger_store.WriteError(
@@ -476,6 +492,19 @@ def op_request(writer, party: str, data: dict, env: dict) -> dict:
                 if _norm(data.get("claim_agent_id")) != _norm(cur["claim_agent_id"]):
                     raise ledger_store.WriteError(
                         "DGB_LED_037", "交付的认领方必须与认领时一致（先到先得）")
+
+        # ── 最小字段：未提供的条款一律沿用上一行（2026-12-14）──────────────────
+        # `spec/ingest.md` §4.2② 的原意是「只比带了的键」，推进状态时不必把条款
+        # 复制一遍。但请求体是签过名的：校验只认带了的键，落库却要用全值，
+        # 所以缺的必须在这里补上，否则 append_request 会把它们写成 NULL——
+        # 那等于「没带 note」=「把 note 清空」，037 的静默版本，比拒收更坏。
+        #
+        # **必须放在上面 prev_ok 的条款比对之后**：先补就等于把请求体里夹带的
+        # 新值洗成上一行的值，037 再也报不出来。
+        if cur is not None:
+            for k in ledger_store.TERMS_FIELDS + ("requested_by",):
+                if data.get(k) is None:
+                    data[k] = cur[k]
 
         if state == "withdrawn" and cur is not None:
             # 撤回行沿用上一行的交付字段。撤掉的可能是**已经被接过**的单，当前视图
@@ -755,7 +784,7 @@ def op_delegation(writer, party: str, data: dict, env: dict) -> dict:
         raise ledger_store.WriteError("DGB_ING_009", "delegation_id 形状：dl_ + 8–32 位小写字母数字")
     delegate = str(data["delegate"])
     if not PARTY_RE.match(delegate):
-        raise ledger_store.WriteError("DGB_ING_009", "delegate 形状：1–64 位 [A-Za-z0-9_.:-]")
+        raise ledger_store.WriteError("DGB_ING_009", "delegate 形状：1–64 位 [A-Za-z0-9_-]")
     scope = str(data.get("scope") or ledger_store.DELEGATION_DEFAULT_SCOPE).strip()
     note = data.get("note")
     if note is not None and len(str(note)) > 200:

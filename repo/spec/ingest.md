@@ -162,6 +162,10 @@ ssh-keygen -Y verify -f allowed_signers -I <party> -n drawcommons-ingest -s sig 
 - 已登记同一把钥 → 200 幂等，**不改任何字节**（连 `updated_at` 都不动：重试不该把
   「主体何时更新过」这条信息填满噪声）。已登记另一把钥 → `DGB_LED_018`，换钥 = 换
   `party_id`。
+- **主体标识形状：`^[A-Za-z0-9_-]{1,64}$`。** 四个实现（写入面、`request.schema.json`、
+  MCP server、`01-verify-chain/verify-confirm.py`）用同一个字符集——2026-12-14 之前
+  写入面还收点和冒号，于是同一个标识「登记得进、Schema 校验不过、独立验证器拒验」。
+  现在收窄到这一套：字母数字、下划线、连字符，不含点号与冒号。
 - **主体标识是先到先得的自选假名。** 没有中心分配、没有账号体系，所以谁先登记谁得。
   这不是疏忽，是没有账号体系时要付的代价；能查到的只有「这把钥在某个时刻登记了这个
   名字」，而这个名字本来就只是个假名。真要防占用，就得引入注册与身份核验，那是另一
@@ -187,6 +191,11 @@ ssh-keygen -Y verify -f allowed_signers -I <party> -n drawcommons-ingest -s sig 
   ② `open → claimed`、`claimed → delivered` 若请求体里带了这四个字段之一且与上一行不等，
   **直接拒**（`DGB_LED_037`）——静默改写比拒绝更坏，人以为自己的修改生效了。
   只比「带了的键」：脚本按最小字段提交时不该被「你没带 note」判成改了 note。
+  **推进状态时条款与 `requested_by` 都可以不带**——服务端从库里那一行沿用
+  （2026-12-14 起；此前前置校验无条件要求这三样，最小载荷会拿到 `DGB_ING_009`）。
+  **只有第 1 行（`open` 且库里还没有这一单）必须带 `category` / `need_desc` /
+  `requested_by`**：没有上一行可沿用。`claimed` / `delivered` 仍必须带 `claim_agent_id`，
+  `delivered` 仍必须带 `evidence_uri` 与 `occurred_at`（这两样不是条款，是本行的内容）。
   ③ 交付的 `claim_agent_id` 必须与认领时一致，否则等于绕过先到先得把单子转手（`037`）。
   ④ 发布时 `window_expires_at` 若不填，按发布 + `MAX_WINDOW_DAYS`（90）天到期；填了则
   不得晚于那个时刻（`DGB_ING_009`）。**窗口最长 90 天**，与「不填按 90 天算」是同一个数。

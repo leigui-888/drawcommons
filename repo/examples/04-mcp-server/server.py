@@ -76,7 +76,7 @@ import urllib.parse
 import urllib.request
 
 SERVER_NAME = "drawcommons-ledger"
-SERVER_VERSION = "0.2.1"  # 与 pyproject.toml / server.json 同值；beta 这件事写在 instructions 里
+SERVER_VERSION = "0.2.2"  # 与 pyproject.toml / server.json 同值；beta 这件事写在 instructions 里
 DEFAULT_BASE = "https://drawcommons.org"
 TIMEOUT = 20                      # 秒。公网够用；卡住时不至于让客户端干等
 STATUS_TIMEOUT = 4                # 握手里那次取数的上限：握手不该让客户端等
@@ -96,20 +96,34 @@ PAYLOAD_TAG = "drawcommons-ingest-v1"          # 信封第一行
 CONFIRM_TAG = "drawcommons-confirm-v1"         # 确认内层第一行
 CONFIRM_NAMESPACE = "drawcommons-confirm"
 INGEST_NAMESPACE = "drawcommons-ingest"
+REJECT_TAG = "drawcommons-reject-v1"           # 拒收内层第一行
+REJECT_NAMESPACE = "drawcommons-reject"
+REMIND_TAG = "drawcommons-remind-v1"           # 催告内层第一行
+REMIND_NAMESPACE = "drawcommons-remind"
 EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()  # 读口的空 body 摘要（e3b0c442…）
 
-# 这一版 draft 覆盖的端点。reject / remind **不在里面**：它们的载荷要「当前那条
-# delivered 行的 seq」，而公开视图 v_public_request 没有这一列。硬凑就得猜或撞，
-# 不如明说做不了——它们仍按 agent.md §5.1 手工签。
+# 这一版 draft 覆盖的端点。reject / remind 于 2026-12-14 补齐：它们的载荷要
+# 「当前那条 delivered 行的 seq」，公开视图 v_public_request 没有这一列，但
+# `/api/v1/requests/<id>/evidence`（v1.8）**按行给 seq**——取当前最新一行的 seq 即可，
+# 不需要猜、也不需要撞。仍然只拼字节与给命令：不写、不发、不碰私钥。
 DRAFT_ENDPOINTS = {
     "party":   ("POST", "/api/v1/party"),
     "request": ("POST", "/api/v1/request"),
     "entry":   ("POST", "/api/v1/entry"),
     "confirm": ("POST", "/api/v1/confirm"),
+    "reject":  ("POST", "/api/v1/reject"),
+    "remind":  ("POST", "/api/v1/remind"),
     "contact": ("GET", "/api/v1/request/contact"),
 }
+# 两段式的三个端点：内层签名在 body.sig 里。它们的第一段只给载荷与签名命令。
+INNER_DRAFTS = {
+    "confirm": (CONFIRM_TAG, CONFIRM_NAMESPACE, "确认"),
+    "reject":  (REJECT_TAG, REJECT_NAMESPACE, "拒收"),
+    "remind":  (REMIND_TAG, REMIND_NAMESPACE, "催告"),
+}
 REQUEST_STATES = ("open", "claimed", "delivered", "closed", "withdrawn", "expired")
-PARTY_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+PARTY_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+REQUEST_ID_RE = re.compile(r"^rq_[a-z0-9]{8,32}$")
 ISSUED_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 NONCE_RE = re.compile(r"^[A-Za-z0-9_-]{22,64}$")
 ENTRY_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -577,6 +591,60 @@ def _body_text(body: dict) -> str:
                       separators=(",", ":")) + "\n"
 
 
+def tool_request_evidence(args: dict) -> dict:
+    """一单的逐行签名存证（只读）。**给「谁签了哪一行」与「当前行是哪条」两个问题用。**
+
+    reject / remind 的内层载荷要当前 delivered 行的 `seq`，而公开需求视图
+    （`v_public_request`）没有这一列——这里从 v1.8 的 `/evidence` 口按行取，
+    不用猜、也不用撞。返回体里给 `seq` / `state` / 签名种类 / 签名者指纹，
+    载荷与 armor 原文不复制（要原文去 raw 口取，那里是给人照抄的）。
+    """
+    rid = args.get("request_id")
+    if not isinstance(rid, str) or not REQUEST_ID_RE.match(rid):
+        raise RpcError(-32602, "request_id 形状：rq_ + 8–32 位小写字母数字")
+    try:
+        data = get_json(f"/api/v1/requests/{rid}/evidence")
+    except Exception as exc:                  # noqa: BLE001
+        return _failure(f"取不到这一单的存证：{failure_detail(exc)}")
+
+    raw_rows = data.get("rows") or []
+    if not raw_rows:
+        return _failure(f"{rid} 的存证里一行都没有：本工具不猜「这单不存在」还是"
+                        f"「存证口刚上线」，以 /api/v1/requests 的列表为准。")
+    rows = []
+    for r in raw_rows:
+        signed = r.get("signed") or {}
+        rows.append({"seq": r.get("seq"), "state": r.get("state"),
+                     "evidence": r.get("evidence"),
+                     "signer": signed.get("signer") or None,
+                     "key_fp": r.get("key_fp"),
+                     "ref": r.get("ref"), "created_at": r.get("created_at"),
+                     "why": r.get("why")})
+    latest = max(raw_rows, key=lambda r: r.get("seq") or 0)
+    current = {"seq": latest.get("seq"), "state": latest.get("state")}
+    cur_delivered = current["seq"] if current["state"] == "delivered" else None
+
+    return {
+        "content": [{"type": "text", "text":
+                     f"{rid} 共 {len(rows)} 行；最新一行 seq={current['seq']}，"
+                     f"state={current['state']}。"
+                     + (f"\n可拒收/催告的行：seq={cur_delivered}（当前就是 delivered）。"
+                        if cur_delivered else
+                        f"\n当前不是 delivered，reject / remind 现在没有对象。")}],
+        "structuredContent": {
+            "request_id": rid,
+            "rows": rows,
+            "current": current,
+            "current_delivered_seq": cur_delivered,
+            "counts": data.get("counts"),
+            "raw_endpoint": f"/api/v1/requests/{rid}/evidence",
+            "note": "seq 是服务端盖的行号。正文载荷与 SSHSIG 原文在 raw_endpoint 里，"
+                    "这里不复制——工具不该成为第二个证据源。",
+        },
+        "isError": False,
+    }
+
+
 def tool_entry_draft(args: dict) -> dict:
     """把「该签哪几个字节」算准。**不写库、不校验、不探测存在性。**
 
@@ -587,14 +655,12 @@ def tool_entry_draft(args: dict) -> dict:
     """
     ep = args.get("endpoint")
     if ep not in DRAFT_ENDPOINTS:
-        raise RpcError(-32602, f"endpoint 只能是 {', '.join(DRAFT_ENDPOINTS)} 之一"
-                               "（reject / remind 这一版不做：它们的载荷要当前 delivered 行"
-                               "的 seq，公开读口没有这一列）")
+        raise RpcError(-32602, f"endpoint 只能是 {', '.join(DRAFT_ENDPOINTS)} 之一")
     method, path = DRAFT_ENDPOINTS[ep]
 
     party = args.get("party")
     if not isinstance(party, str) or not PARTY_RE.match(party):
-        raise RpcError(-32602, "party 形状：1–64 位 [A-Za-z0-9_.-]（就是主体标识本身）")
+        raise RpcError(-32602, "party 形状：1–64 位 [A-Za-z0-9_-]（就是主体标识本身）")
 
     issued = args.get("issued") or _now_issued()
     if not isinstance(issued, str) or not ISSUED_RE.match(issued):
@@ -617,6 +683,85 @@ def tool_entry_draft(args: dict) -> dict:
     if ep == "contact" and not query:
         # 不校验 id 存不存在（那是探测），但没查询串这条请求一定没有意义，直接说。
         raise RpcError(-32602, "contact 需要 query，如 \"id=rq_xxx\"；本工具不替你判断它存不存在")
+
+    # ── 第一段：reject / remind 的内层（2026-12-14）─────────────────────
+    # 载荷三行是 `标签 + request_id + seq`，seq 指**当前**那条 delivered 行。
+    # 公开需求视图没有 seq 列，但 `/evidence` 有：从那儿取最新一行，状态不对就明说，
+    # 不猜、不撞、不替你换一个行号。
+    if ep in ("reject", "remind") and not body.get("sig"):
+        tag, ns, label = INNER_DRAFTS[ep]
+        rid = body.get("request_id")
+        if not isinstance(rid, str) or not REQUEST_ID_RE.match(rid):
+            raise RpcError(-32602, f"{label}的第一段只需要 body={{request_id}}"
+                                   "（rq_ + 8–32 位小写字母数字）")
+        try:
+            ev = get_json(f"/api/v1/requests/{rid}/evidence")
+        except Exception as exc:              # noqa: BLE001
+            return _failure(f"取不到 /api/v1/requests/{rid}/evidence，所以拿不到当前行号："
+                            f"{failure_detail(exc)}")
+        rows = ev.get("rows") or []
+        if not rows:
+            return _failure(f"{rid} 的存证里一行都没有：本工具不猜「这单不存在」还是"
+                            f"「存证口刚上线」。用 requests_list 确认这一单在不在。")
+        latest = max(rows, key=lambda r: r.get("seq") or 0)
+        if latest.get("state") != "delivered":
+            return _failure(
+                f"{label}只针对交付中的单：{rid} 最新一行是 seq={latest.get('seq')}、"
+                f"state={latest.get('state')}。等认领方提交 delivered 之后再调。")
+        seq = latest["seq"]
+        payload = f"{tag}\n{rid}\n{seq}\n"
+        sign_block = "\n".join([
+            "set -eu",
+            'KEY="${DG_KEY:-$HOME/.ssh/drawcommons_ed25519}"',
+            "TMP=$(mktemp -d)",
+            f"cat > \"$TMP/{ep}payload\" <<'DCPAYLOAD'",
+            payload + "DCPAYLOAD",
+            f'ssh-keygen -Y sign -f "$KEY" -n {ns} - < "$TMP/{ep}payload"'
+            f' > "$TMP/{ep}sig"',
+            f'cat "$TMP/{ep}sig"',
+        ]) + "\n"
+        text = "\n".join([
+            f"【第 1 段 · {label}内层】{rid} 第 {seq} 行（delivered）",
+            "",
+            f"这一行号是从 /api/v1/requests/{rid}/evidence 读的（不是本机猜的）：",
+            f"  seq={seq}，state=delivered",
+            "",
+            "要签的三行（逐字节，末行有换行）：",
+            *(f"  {ln}" for ln in payload.rstrip("\n").split("\n")),
+            "",
+            f"域是 {ns}——写成 ingest 或 confirm 的域会被拒（域隔离，三个 namespace 不通用）。",
+            "",
+            "签它（输出就是 armor 原文，整段留着）：",
+            "",
+            "```bash",
+            sign_block.rstrip("\n"),
+            "```",
+            "",
+            "然后把整段 armor 放进 body.sig，再调一次本工具"
+            f"（endpoint={ep}，body 带 request_id、seq"
+            + ("、reason" if ep == "reject" else "") + "）拿信封。",
+        ])
+        return {
+            "content": [{"type": "text", "text": text}],
+            "structuredContent": {
+                "stage": "inner",
+                "endpoint": path,
+                "method": method,
+                "request_id": rid,
+                "seq": seq,
+                "state": "delivered",
+                "seq_source": f"/api/v1/requests/{rid}/evidence（按行给出，本机不猜）",
+                "payload": payload,
+                "commands": {"sign": sign_block},
+                "notes": [
+                    "seq 指向当前那一行。交付被拒之后再交一次是新的一行，"
+                    "行号会变——重发之前先重取一次。",
+                    "催告有 24 小时冷却（同一张单、同一个人）；拒收对同一次交付只能一次。",
+                ],
+                "next": "签 inner 载荷 → 把 armor 放进 body.sig → 再调一次 entry_draft",
+            },
+            "isError": False,
+        }
 
     # ── 第一段：确认内层 ────────────────────────────────────────────────
     if ep == "confirm" and not body.get("sig"):
@@ -904,6 +1049,32 @@ TOOLS = [
                         "openWorldHint": True},
     },
     {
+        "name": "request_evidence",
+        "description": (
+            "Returns the per-row signature evidence of one request "
+            "(GET /api/v1/requests/<id>/evidence): seq, state, evidence kind (http / derived / "
+            "none), signer fingerprint and why, plus which row is current. Read-only.\n\n"
+            "Use it when you need to know who signed which row, or when a write needs the seq of "
+            "the current delivered row — reject and remind do, and the public request view does "
+            "not expose seq. This tool does not copy the payload or the SSHSIG armor: those stay "
+            "in the raw endpoint, so this package never becomes a second evidence source.\n\n"
+            "Returns structuredContent {request_id, rows[], current, current_delivered_seq, "
+            "counts, raw_endpoint}. current_delivered_seq is null unless the latest row is "
+            "state=delivered — that is exactly when reject or remind has an object."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "request_id": {"type": "string", "pattern": "^rq_[a-z0-9]{8,32}$",
+                               "description": "Request id (rq_ + 8-32 lowercase alnum)."},
+            },
+            "required": ["request_id"],
+            "additionalProperties": False,
+        },
+        "annotations": {"title": "Request evidence", "readOnlyHint": True,
+                        "destructiveHint": False, "idempotentHint": True,
+                        "openWorldHint": True},
+    },
+    {
         "name": "entry_draft",
         "description": (
             "Drafts the exact bytes you would have to sign for one write, and prints a "
@@ -925,22 +1096,26 @@ TOOLS = [
             "a free validator that answers \"would this be rejected\" is an oracle the write side "
             "chooses not to be. Sign first, then use ?dry_run=1 (the dry_run block) — validation "
             "runs, the transaction rolls back, the nonce is not spent.\n\n"
-            "Not covered: reject and remind. Their payloads need the seq of the current "
-            "delivered row, which the public view does not expose; sign those by hand per "
-            "/agent.md 5.1."),
+            "Not covered: nothing in the documented write surface. reject and remind are covered "
+            "as well: their payloads need the seq of the current delivered row, and "
+            "/api/v1/requests/<id>/evidence exposes seq per row — request_evidence reads it, "
+            "entry_draft(endpoint=reject|remind) turns it into the 3-line inner payload."),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "endpoint": {"type": "string",
-                             "enum": ["party", "request", "entry", "confirm", "contact"],
-                             "description": "Which write to prepare. contact is the signed GET "
-                                            "for both parties' contact details."},
+                             "enum": ["party", "request", "entry", "confirm", "reject",
+                                      "remind", "contact"],
+                             "description": "Which write to prepare. reject/remind and confirm "
+                                            "are two-stage (inner signature first). contact is "
+                                            "the signed GET for both parties' contact details."},
                 "party": {"type": "string",
                           "description": "The party id whose key will sign (the one you hold)."},
                 "body": {"type": "object",
                          "description": "The request body to send. For confirm's first stage "
-                                        "just {entry_id}; for the second stage {kind, entry_id, "
-                                        "sig}. Omitted for contact."},
+                                        "just {entry_id}; for reject/remind's first stage just "
+                                        "{request_id}. Second stage adds sig (and kind for "
+                                        "confirm, reason for reject). Omitted for contact."},
                 "query": {"type": "string",
                           "description": "Query string only (e.g. id=rq_abc12345), no leading ?. "
                                          "Required for contact. Query strings are not signed."},
@@ -966,13 +1141,14 @@ TOOL_IMPL = {
     "ledger_verify": tool_verify,
     "ledger_export": tool_export,
     "requests_list": tool_requests_list,
+    "request_evidence": tool_request_evidence,
     "entry_draft": tool_entry_draft,
 }
 
 INSTRUCTIONS_HEAD = (
-    "众汲之井账本（beta）。五个 tool，全部只 GET 一个地址：取条目、本机重算校验、"
-    "取导出件与锚值（可带 expect 比对）、取需求单，以及把一条写入「该签哪几个字节」"
-    "算准（entry_draft：只拼字节与给命令，不写、不发、不碰私钥）。"
+    "众汲之井账本（beta）。六个 tool，全部只 GET 一个地址：取条目、本机重算校验、"
+    "取导出件与锚值（可带 expect 比对）、取需求单、取某一单的逐行签名存证（含当前行号），"
+    "以及把一条写入「该签哪几个字节」算准（entry_draft：只拼字节与给命令，不写、不发、不碰私钥）。"
 )
 NOTICE_MAX = 240          # data_notice 进 instructions 的长度上限（原文不受影响）
 INSTRUCTIONS_TAIL = (
