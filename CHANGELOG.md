@@ -16,9 +16,10 @@
   ingest 的最小字段契约按 `spec/ingest.md` §4.2 放宽——推进状态只带变了的那一格也能过，
   不再无条件索要 `category/need_desc/requested_by` 三字段。
 - 判据：本地预检 **25/25**、`check.sh --all` **22/22**（含 `mcp` 75/75、`selftest` 129/129）。
-- **没做的**：GitHub release `mcp-0.2.2` 未建（本机没有 `gh`，建 release 要走网页；
-  且聚合站现在爬的是 Registry 索引，不必逐家投）。tag 若要打，须在裸仓打，
-  否则 `push --mirror` 会把 GitHub 上的那份清掉。
+- **GitHub release**：`mcp-0.2.2` 已建（annotated tag 先在裸仓打、经 `push --mirror`
+  同步到 GitHub，再在服务器上用 `gh release create --verify-tag` 建 release，正文与
+  tag 说明、本条同口径）。顺序不能倒：先建 release、后打 tag 的话，镜像那一步会把
+  GitHub 上的 tag 清掉。
 - **凭据**：本轮 token 只经环境变量传给子进程，不进 argv、未落盘（`_ops/_secrets/` 仍空）；
   建议在 PyPI 上把它撤销——不影响已发布的包。
 
