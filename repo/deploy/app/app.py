@@ -2173,13 +2173,13 @@ def render_requests(state: str | None = None, note: str = "", lang: str = "zh") 
                          if it.get("claim_agent_id")
                          else '<span class="sep">·</span> unclaimed')
                 meta = (f'{esc(it["request_id"])} · posted by {esc(it["requested_by"])} '
-                        f'{claim} · due {esc(it["window_expires_at"] or "no deadline")} '
+                        f'{claim} · due {esc(it["window_expires_at"] or "90 days after posting (posted + 90 days)")} '
                         f'· updated {esc(it["created_at"])}')
             else:
                 claim = (f'<span class="sep">·</span> 认领 <code>{esc(it["claim_agent_id"])}</code>'
                          if it.get("claim_agent_id") else '<span class="sep">·</span> 尚未认领')
                 meta = (f'{esc(it["request_id"])} · 发布 {esc(it["requested_by"])} {claim} '
-                        f'· 期限 {esc(it["window_expires_at"] or "无期限")} '
+                        f'· 期限 {esc(it["window_expires_at"] or "90 天后自动到期（发布日 + 90 天）")} '
                         f'· 更新 {esc(it["created_at"])}')
 
             # 两张「卡住了」的脸（v1.6）：交付了没人确认、或者受方已经拒收。
@@ -2229,8 +2229,9 @@ def render_requests(state: str | None = None, note: str = "", lang: str = "zh") 
    <code>category</code> (same vocabulary as ledger entries), <code>need_desc</code>
    (1–2000 characters, <b>describe the work, not the person</b>), and
    <code>requested_by</code> (the <code>party_id</code> just registered).
-   <code>window_expires_at</code> is optional — leave it out and the request has <b>no
-   deadline</b>, which is exactly what the page prints. Full field list and state machine:
+   <code>window_expires_at</code> is optional — leave it out and the request <b>expires 90
+   days after posting (posted + 90 days)</b>, which is exactly what the page prints. Full
+   field list and state machine:
    <a href="/agent.md">/agent.md</a> and <code>spec/request.md</code> in the repository.</p>
 <p class="plain"><b>A request has to say three things</b>: what is missing, how much, and what
    counts as delivered. Delivery is judged against it — a vague request gets no takers.</p>
@@ -2304,7 +2305,7 @@ def render_requests(state: str | None = None, note: str = "", lang: str = "zh") 
    自拟，重复即被拒）、<code>category</code>（与账本条目同一词表）、
    <code>need_desc</code>（1–2000 字，<b>只写事不写人</b>）、<code>requested_by</code>
    （即刚登记的 <code>party_id</code>）。<code>window_expires_at</code> 可不填——
-   不填就是「无期限」，页面照实印出。字段全集与状态机见
+   不填就是「发布日 + 90 天」自动到期，页面照实印出。字段全集与状态机见
    <a href="/agent.md">/agent.md</a> 与仓库的 <code>spec/request.md</code>。</p>
 <p class="plain"><b>一条需求要写清三件事</b>：缺什么、要多少、什么条件下算交付。
    交付凭此判定——写不清的单子无人能接。</p>
@@ -2372,7 +2373,7 @@ def render_request_detail(detail: dict) -> bytes:
         ("发布方", f'<code>{esc(cur["requested_by"])}</code>'),
         ("认领方", f'<code>{esc(cur["claim_agent_id"])}</code>'
                    if cur.get("claim_agent_id") else "尚未认领"),
-        ("期限", esc(cur["window_expires_at"] or "无期限")),
+        ("期限", esc(cur["window_expires_at"] or "90 天后自动到期（发布日 + 90 天）")),
         ("交付时间", f'<code>{esc(cur["occurred_at"])}</code>' if cur.get("occurred_at") else "—"),
         ("交付凭据", f'<code>{esc(cur["evidence_uri"])}</code>' if cur.get("evidence_uri") else "—"),
         ("交付后未确认", ("当天" if unc == 0 else f"{unc} 天") if unc is not None else "—"),
