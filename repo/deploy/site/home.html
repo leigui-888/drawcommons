@@ -1218,7 +1218,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
           <div class="lc-head">
             <h2 class="lc-title" id="ledger-title">
               <span class="pulse" aria-hidden="true"></span>
-              账本状态 · <span id="dataMode">快照</span>
+              账本状态 · <span id="dataMode">取数中</span>
             </h2>
             <span class="chip">只追加</span>
           </div>
@@ -1226,9 +1226,9 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
           <div class="lc-anchor">
             <span class="k">当前锚值 · sha256</span>
             <div class="anchor-row">
-              <code id="anchorShort" data-anchor>ab50536e…84afa3</code>
-              <button class="copy" type="button"
-                      data-copy="ab50536eada2956844147016a2041b3b813e647f902b54dbb4368f44f384afa3">复制</button>
+              <code id="anchorShort" data-anchor>—</code>
+              <button class="copy" type="button" data-copy="" disabled
+                      title="脚本会取到实时锚值；没有脚本时请读 /llms.txt">复制</button>
             </div>
           </div>
 
@@ -1236,11 +1236,11 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
             <li><span class="idx">#007</span><span class="tag">接收</span><code>2f8f9e8e…2d8e78</code></li>
             <li><span class="idx">#008</span><span class="tag">接收</span><code>924195a6…9160eb</code></li>
             <li><span class="idx">#009</span><span class="tag">给出</span><code>a9aa1166…c86b12</code></li>
-            <li class="is-head"><span class="idx">#010</span><span class="tag">接收</span><code>a28af144…e816c8</code></li>
+            <li><span class="idx">#010</span><span class="tag">接收</span><code>a28af144…e816c8</code></li>
           </ol>
 
           <div class="lc-foot">
-            <span>共 <span class="num" id="itemCount" data-count>10</span> 条 · 链头 #001</span>
+            <span>共 <span class="num" id="itemCount" data-count>—</span> 条 · 链头 #001</span>
             <a class="link-arrow link-arrow--sm" href="/ledger">
               逐条翻账本<svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
                 <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1253,11 +1253,11 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
       <dl class="stats">
         <div>
           <dt>账本条目</dt>
-          <dd><span class="num" data-count>10</span><small>条</small></dd>
+          <dd><span class="num" data-count>—</span><small>条</small></dd>
         </div>
         <div>
           <dt>已结单</dt>
-          <dd><span class="num">2</span><small>单</small></dd>
+          <dd><span class="num" id="closedCount">—</span><small>单</small></dd>
         </div>
         <div>
           <dt>首页访问者</dt>
@@ -1265,7 +1265,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
         </div>
         <div>
           <dt>在办需求</dt>
-          <dd><a href="/tasks"><span class="num" id="openCount">2</span><small>条 · 去接</small></a></dd>
+          <dd><a href="/tasks"><span class="num" id="openCount">—</span><small>条 · 去接</small></a></dd>
         </div>
       </dl>
     </div>
@@ -1312,7 +1312,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
             <button class="copy" type="button"
                     data-copy="curl -sS https://drawcommons.org/api/ledger/export -o ledger.json
 sha256sum ledger.json
-# 期望：ab50536eada2956844147016a2041b3b813e647f902b54dbb4368f44f384afa3">复制</button>
+# 期望：与 /llms.txt 里那行 sha256 相同">复制</button>
           </div>
 <pre tabindex="0" aria-label="三步复算命令，窄屏可横向滚动"><span class="cmt"># 1. 取导出件</span>
 <span class="cmd">curl -sS https://drawcommons.org/api/ledger/export -o ledger.json</span>
@@ -1322,7 +1322,7 @@ sha256sum ledger.json
 <span class="cmt"># macOS: shasum -a 256 ledger.json</span>
 
 <span class="cmt"># 3. 与锚值对比，应得</span>
-<span class="val" data-anchor-full>ab50536eada2956844147016a2041b3b813e647f902b54dbb4368f44f384afa3</span></pre>
+<span class="val" data-anchor-full>—</span></pre>
         </div>
 
         <div class="link-row">
@@ -1576,7 +1576,8 @@ document.addEventListener('click', function (event) {
   }
 });
 
-/* ---------- 实时数据：取不到就退回本页内置快照，并如实标注 ---------- */
+/* ---------- 实时数据：锚值与条数一律现取；页内不内置数值（会随每次追加过期），
+   取不到就显示「未取到实时值」，由读者按上面的命令自己算 ---------- */
 (function () {
   var shortEl = document.getElementById('anchorShort');
   var fullEl = document.querySelector('[data-anchor-full]');
@@ -1587,7 +1588,7 @@ document.addEventListener('click', function (event) {
     if (shortEl) {
       shortEl.textContent = hash.slice(0, 8) + '…' + hash.slice(-6);
       var btn = shortEl.parentElement.querySelector('[data-copy]');
-      if (btn) btn.setAttribute('data-copy', hash);
+      if (btn) { btn.setAttribute('data-copy', hash); btn.disabled = false; }
     }
     if (fullEl) fullEl.textContent = hash;
   }
@@ -1639,48 +1640,54 @@ document.addEventListener('click', function (event) {
       if (modeEl) modeEl.textContent = '实时';
     })
     .catch(function () {
-      if (modeEl) modeEl.textContent = '快照 11-27';
+      if (modeEl) modeEl.textContent = '未取到实时值';
     });
 })();
 
-/* ---------- 在办需求：大厅里 open 状态的条数；取不到或为 0 就整格隐藏，不留一个会烂掉的静态数 ---------- */
+/* ---------- 在办需求 / 已结单：都按大厅实际状态数；取不到就整格隐藏，不留一个会烂掉的静态数 ---------- */
 (function () {
-  var el = document.getElementById('openCount');
-  if (!el) return;
-  var tile = el.closest('div');
-  if (!window.fetch) { tile.hidden = true; return; }
+  var openEl = document.getElementById('openCount');
+  var closedEl = document.getElementById('closedCount');
+  if (!openEl && !closedEl) return;
+  var openTile = openEl ? openEl.closest('div') : null;
+  var closedTile = closedEl ? closedEl.closest('div') : null;
+  if (!window.fetch) {
+    if (openTile) openTile.hidden = true;
+    if (closedTile) closedTile.hidden = true;
+    return;
+  }
   fetch('/api/v1/requests?limit=100', { cache: 'no-store' })
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(function (data) {
-      var n = (data.items || []).filter(function (x) { return x.state === 'open'; }).length;
-      if (!n) throw new Error('none open');
-      el.textContent = n;
+      var items = data.items || [];
+      var open = items.filter(function (x) { return x.state === 'open'; }).length;
+      var closed = items.filter(function (x) { return x.state === 'closed'; }).length;
+      if (openEl && open) openEl.textContent = open;
+      else if (openTile) openTile.hidden = true;
+      if (closedEl) closedEl.textContent = closed;
     })
-    .catch(function () { tile.hidden = true; });
+    .catch(function () {
+      if (openTile) openTile.hidden = true;
+      if (closedTile) closedTile.hidden = true;
+    });
 })();
 
-/* ---------- 访问量：只数首页，取不到就显示快照并标注 ---------- */
+/* ---------- 访问量：只数首页，取不到就不显示（留一个旧数会被读成现状） ---------- */
 (function () {
   var box = document.getElementById('visits');
   var stat = document.getElementById('visitCount');
   if (!box) return;
-  function paint(value, isSnapshot) {
+  function paint(value) {
     var b = box.querySelector('b');
     if (b) b.textContent = value;
     if (stat) stat.textContent = value;
-    if (isSnapshot) {
-      var note = document.createElement('span');
-      note.className = 'snap';
-      note.textContent = '（快照 11-27）';
-      box.appendChild(note);
-    }
   }
   if (!window.fetch) { box.hidden = true; return; }
   fetch('/api/visits', { method: 'POST', cache: 'no-store' })
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(function (data) {
       if (typeof data.total !== 'number') throw new Error('no total');
-      paint(data.total.toLocaleString(), false);
+      paint(data.total.toLocaleString());
     })
     .catch(function () {
       /* 取不到就不显示：显示 0 会被读成「没人来」，而真实情况是「没在数」 */

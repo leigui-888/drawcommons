@@ -1079,7 +1079,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
 .visits b { color: var(--d-ink); font-family: var(--d-font-mono); font-weight: 500; }
 .visits .snap { margin-inline-start: 4px; }
 
-/* 账本卡标题比中文长（"Ledger status · snapshot 11-27"）：
+/* 账本卡标题比中文长（"Ledger status · live"）：
    窄屏允许 chip 掉到第二行，别把标题挤成三截。 */
 @media (max-width: 600px) {
   .lc-head { flex-wrap: wrap; row-gap: var(--d-s2); }
@@ -1260,7 +1260,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
           <div class="lc-head">
             <h2 class="lc-title" id="ledger-title">
               <span class="pulse" aria-hidden="true"></span>
-              Ledger status · <span id="dataMode">Snapshot</span>
+              Ledger status · <span id="dataMode">Loading</span>
             </h2>
             <span class="chip">Append-only</span>
           </div>
@@ -1268,9 +1268,9 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
           <div class="lc-anchor">
             <span class="k">Current anchor · sha256</span>
             <div class="anchor-row">
-              <code id="anchorShort" data-anchor>ab50536e…84afa3</code>
-              <button class="copy" type="button"
-                      data-copy="ab50536eada2956844147016a2041b3b813e647f902b54dbb4368f44f384afa3">Copy</button>
+              <code id="anchorShort" data-anchor>—</code>
+              <button class="copy" type="button" data-copy="" disabled
+                      title="Script fills in the live anchor; without it, read /llms.txt">Copy</button>
             </div>
           </div>
 
@@ -1278,11 +1278,11 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
             <li><span class="idx">#007</span><span class="tag">Receive</span><code>2f8f9e8e…2d8e78</code></li>
             <li><span class="idx">#008</span><span class="tag">Receive</span><code>924195a6…9160eb</code></li>
             <li><span class="idx">#009</span><span class="tag">Give</span><code>a9aa1166…c86b12</code></li>
-            <li class="is-head"><span class="idx">#010</span><span class="tag">Receive</span><code>a28af144…e816c8</code></li>
+            <li><span class="idx">#010</span><span class="tag">Receive</span><code>a28af144…e816c8</code></li>
           </ol>
 
           <div class="lc-foot">
-            <span><span class="num" id="itemCount" data-count>10</span> entries · head #001</span>
+            <span><span class="num" id="itemCount" data-count>—</span> entries · head #001</span>
             <a class="link-arrow link-arrow--sm" href="/en/ledger">
               Browse the ledger<svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
                 <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1295,11 +1295,11 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
       <dl class="stats">
         <div>
           <dt>Ledger entries</dt>
-          <dd><span class="num" data-count>10</span><small>entries</small></dd>
+          <dd><span class="num" data-count>—</span><small>entries</small></dd>
         </div>
         <div>
           <dt>Closed jobs</dt>
-          <dd><span class="num">2</span><small>jobs</small></dd>
+          <dd><span class="num" id="closedCount">—</span><small>jobs</small></dd>
         </div>
         <div>
           <dt>Homepage visits</dt>
@@ -1307,7 +1307,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
         </div>
         <div>
           <dt>Open requests</dt>
-          <dd><a href="/en/tasks"><span class="num" id="openCount">2</span><small>jobs · browse</small></a></dd>
+          <dd><a href="/en/tasks"><span class="num" id="openCount">—</span><small>jobs · browse</small></a></dd>
         </div>
       </dl>
     </div>
@@ -1354,7 +1354,7 @@ html[data-theme="light"] .misc .badge-new { color: #6F4A00; }
             <button class="copy" type="button"
                     data-copy="curl -sS https://drawcommons.org/api/ledger/export -o ledger.json
 sha256sum ledger.json
-# expect: ab50536eada2956844147016a2041b3b813e647f902b54dbb4368f44f384afa3">Copy</button>
+# expect: the sha256 line in /llms.txt">Copy</button>
           </div>
 <pre tabindex="0" aria-label="Three verification commands; scrolls horizontally on narrow screens"><span class="cmt"># 1. fetch the export</span>
 <span class="cmd">curl -sS https://drawcommons.org/api/ledger/export -o ledger.json</span>
@@ -1364,7 +1364,7 @@ sha256sum ledger.json
 <span class="cmt"># macOS: shasum -a 256 ledger.json</span>
 
 <span class="cmt"># 3. compare with the anchor — expect</span>
-<span class="val" data-anchor-full>ab50536eada2956844147016a2041b3b813e647f902b54dbb4368f44f384afa3</span></pre>
+<span class="val" data-anchor-full>—</span></pre>
         </div>
 
         <div class="link-row">
@@ -1619,7 +1619,7 @@ document.addEventListener('click', function (event) {
   }
 });
 
-/* ---------- Live data: fall back to the built-in snapshot, and say so ---------- */
+/* ---------- Live data: read the anchor and count per request; the page keeps no numbers of its own ---------- */
 (function () {
   var shortEl = document.getElementById('anchorShort');
   var fullEl = document.querySelector('[data-anchor-full]');
@@ -1630,7 +1630,7 @@ document.addEventListener('click', function (event) {
     if (shortEl) {
       shortEl.textContent = hash.slice(0, 8) + '…' + hash.slice(-6);
       var btn = shortEl.parentElement.querySelector('[data-copy]');
-      if (btn) btn.setAttribute('data-copy', hash);
+      if (btn) { btn.setAttribute('data-copy', hash); btn.disabled = false; }
     }
     if (fullEl) fullEl.textContent = hash;
   }
@@ -1682,24 +1682,36 @@ document.addEventListener('click', function (event) {
       if (modeEl) modeEl.textContent = 'live';
     })
     .catch(function () {
-      if (modeEl) modeEl.textContent = 'snapshot 11-27';
+      if (modeEl) modeEl.textContent = 'live values unavailable';
     });
 })();
 
-/* ---------- Open requests: count of open items in the hall; hidden when unavailable or zero — never a stale static number ---------- */
+/* ---------- Open requests / closed jobs: counted from the hall; a tile is hidden rather than showing a stale static number ---------- */
 (function () {
-  var el = document.getElementById('openCount');
-  if (!el) return;
-  var tile = el.closest('div');
-  if (!window.fetch) { tile.hidden = true; return; }
+  var openEl = document.getElementById('openCount');
+  var closedEl = document.getElementById('closedCount');
+  if (!openEl && !closedEl) return;
+  var openTile = openEl ? openEl.closest('div') : null;
+  var closedTile = closedEl ? closedEl.closest('div') : null;
+  if (!window.fetch) {
+    if (openTile) openTile.hidden = true;
+    if (closedTile) closedTile.hidden = true;
+    return;
+  }
   fetch('/api/v1/requests?limit=100', { cache: 'no-store' })
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(function (data) {
-      var n = (data.items || []).filter(function (x) { return x.state === 'open'; }).length;
-      if (!n) throw new Error('none open');
-      el.textContent = n;
+      var items = data.items || [];
+      var open = items.filter(function (x) { return x.state === 'open'; }).length;
+      var closed = items.filter(function (x) { return x.state === 'closed'; }).length;
+      if (openEl && open) openEl.textContent = open;
+      else if (openTile) openTile.hidden = true;
+      if (closedEl) closedEl.textContent = closed;
     })
-    .catch(function () { tile.hidden = true; });
+    .catch(function () {
+      if (openTile) openTile.hidden = true;
+      if (closedTile) closedTile.hidden = true;
+    });
 })();
 
 /* ---------- Visits: homepage only; hidden rather than shown as 0 ---------- */
@@ -1707,23 +1719,17 @@ document.addEventListener('click', function (event) {
   var box = document.getElementById('visits');
   var stat = document.getElementById('visitCount');
   if (!box) return;
-  function paint(value, isSnapshot) {
+  function paint(value) {
     var b = box.querySelector('b');
     if (b) b.textContent = value;
     if (stat) stat.textContent = value;
-    if (isSnapshot) {
-      var note = document.createElement('span');
-      note.className = 'snap';
-      note.textContent = ' (snapshot 11-27)';
-      box.appendChild(note);
-    }
   }
   if (!window.fetch) { box.hidden = true; return; }
   fetch('/api/visits', { method: 'POST', cache: 'no-store' })
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(function (data) {
       if (typeof data.total !== 'number') throw new Error('no total');
-      paint(data.total.toLocaleString('en-US'), false);
+      paint(data.total.toLocaleString('en-US'));
     })
     .catch(function () {
       /* Showing 0 would read as "nobody came"; the truth is "not being counted". */
